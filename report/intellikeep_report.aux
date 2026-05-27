@@ -1,0 +1,177 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyperFirstAtBeginDocument{\AtBeginDocument}
+\HyperFirstAtBeginDocument{\ifx\hyper@anchor\@undefined
+\global\let\oldnewlabel\newlabel
+\gdef\newlabel#1#2{\newlabelxx{#1}#2}
+\gdef\newlabelxx#1#2#3#4#5#6{\oldnewlabel{#1}{{#2}{#3}}}
+\AtEndDocument{\ifx\hyper@anchor\@undefined
+\let\newlabel\oldnewlabel
+\fi}
+\fi}
+\global\let\hyper@last\relax 
+\gdef\HyperFirstAtBeginDocument#1{#1}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction and Motivation}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {II}Objectives and Design Requirements}{1}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Proposal-Derived Objectives}{1}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {III}Significance}{1}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Methodology}{2}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {V}System Overview}{2}{section.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces IntelliKeep system branding.}}{2}{figure.1}\protected@file@percent }
+\newlabel{fig:logo}{{1}{2}{IntelliKeep system branding}{figure.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Project title artwork used for documentation.}}{2}{figure.2}\protected@file@percent }
+\newlabel{fig:architecture}{{2}{2}{Project title artwork used for documentation}{figure.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Tag firmware flow in the final beacon-oriented design. The tag wakes on periodic or event-driven triggers, broadcasts compact telemetry for a short interval, and then returns to deep sleep without waiting for a BLE connection result.}}{2}{figure.4}\protected@file@percent }
+\newlabel{fig:ik-tag-flow}{{4}{2}{Tag firmware flow in the final beacon-oriented design. The tag wakes on periodic or event-driven triggers, broadcasts compact telemetry for a short interval, and then returns to deep sleep without waiting for a BLE connection result}{figure.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces High-level IntelliKeep architecture. Low-power BLE tags emit compact telemetry, the ESP32-S3 base station performs local scan and presence tracking, and data is bridged to both local automation and cloud/mobile interfaces.}}{3}{figure.3}\protected@file@percent }
+\newlabel{fig:ik-system-flow}{{3}{3}{High-level IntelliKeep architecture. Low-power BLE tags emit compact telemetry, the ESP32-S3 base station performs local scan and presence tracking, and data is bridged to both local automation and cloud/mobile interfaces}{figure.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Base-station BLE processing flow in the beacon-oriented design. The scanner filters IntelliKeep advertisements, updates local and cloud-visible state, and derives missing conditions from stale telemetry over the configured grace interval.}}{3}{figure.5}\protected@file@percent }
+\newlabel{fig:ik-base-flow}{{5}{3}{Base-station BLE processing flow in the beacon-oriented design. The scanner filters IntelliKeep advertisements, updates local and cloud-visible state, and derives missing conditions from stale telemetry over the configured grace interval}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Heartbeat and cloud-synchronisation flow. The base station periodically synchronises names, tag state, and remote control flags with the IntelliKeep server.}}{3}{figure.6}\protected@file@percent }
+\newlabel{fig:ik-heartbeat-flow}{{6}{3}{Heartbeat and cloud-synchronisation flow. The base station periodically synchronises names, tag state, and remote control flags with the IntelliKeep server}{figure.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VI}System Architecture}{3}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-A}}Data Flow Summary}{3}{subsection.6.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VII}BLE Tag Hardware}{3}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-A}}Tag PCB Overview}{3}{subsection.7.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Estimated IntelliKeep tag BOM cost by quantity.}}{4}{table.1}\protected@file@percent }
+\newlabel{tab:tag_bom_cost}{{I}{4}{Estimated IntelliKeep tag BOM cost by quantity}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-B}}Estimated Tag BOM Cost}{4}{subsection.7.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-C}}Tag Processing and RF Core}{4}{subsection.7.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-D}}Tag Power Regulation Circuit}{4}{subsection.7.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Tag regulator circuit closeup from the schematic.}}{4}{figure.7}\protected@file@percent }
+\newlabel{fig:tag_regulator_closeup}{{7}{4}{Tag regulator circuit closeup from the schematic}{figure.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces NFC circuit closeup from the schematic.}}{4}{figure.8}\protected@file@percent }
+\newlabel{fig:nfc_closeup}{{8}{4}{NFC circuit closeup from the schematic}{figure.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-E}}Tag NFC Circuit}{4}{subsection.7.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-F}}Tag Tamper Detection Circuit}{5}{subsection.7.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-G}}Tag Battery Measurement Circuit}{5}{subsection.7.7}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Tamper detection circuit closeup from the schematic.}}{5}{figure.9}\protected@file@percent }
+\newlabel{fig:tamper_closeup}{{9}{5}{Tamper detection circuit closeup from the schematic}{figure.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Battery sensing circuit closeup from the schematic.}}{5}{figure.10}\protected@file@percent }
+\newlabel{fig:battery_sense_closeup}{{10}{5}{Battery sensing circuit closeup from the schematic}{figure.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-H}}Tag RF and Antenna Design}{6}{subsection.7.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-I}}Mechanical Enclosure Design}{6}{subsection.7.9}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Tag enclosure design renders showing the compact cylindrical snap-fit housing and internal packaging arrangement.}}{6}{figure.11}\protected@file@percent }
+\newlabel{fig:tag_enclosure_render}{{11}{6}{Tag enclosure design renders showing the compact cylindrical snap-fit housing and internal packaging arrangement}{figure.11}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Tag PCB used in the prototype hardware revision.}}{6}{figure.12}\protected@file@percent }
+\newlabel{fig:tag_pcb_photo}{{12}{6}{Tag PCB used in the prototype hardware revision}{figure.12}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VIII}BLE Tag Firmware}{6}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VIII-A}}Advertisement Format}{6}{subsection.8.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VIII-B}}ACK Service}{6}{subsection.8.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VIII-C}}State Machine}{6}{subsection.8.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces BLE advertisement manufacturer payload (expected).}}{7}{table.2}\protected@file@percent }
+\newlabel{tab:ble_payload}{{II}{7}{BLE advertisement manufacturer payload (expected)}{table.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {IX}Base Station Hardware}{7}{section.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IX-A}}Base Station PCB Overview}{7}{subsection.9.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IX-B}}Processing and Wireless Core}{7}{subsection.9.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IX-C}}Power Input and Always-On Operation}{7}{subsection.9.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IX-D}}Status and Support Circuitry}{7}{subsection.9.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IX-E}}Local Interfaces and System Role}{7}{subsection.9.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IX-F}}Base Station Mechanical Packaging}{7}{subsection.9.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Base-station enclosure renders showing the outer form and internal layout for PCB mounting, connector access, and antenna placement.}}{8}{figure.13}\protected@file@percent }
+\newlabel{fig:base_enclosure_render}{{13}{8}{Base-station enclosure renders showing the outer form and internal layout for PCB mounting, connector access, and antenna placement}{figure.13}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Base-station PCB used in the prototype hardware revision.}}{8}{figure.14}\protected@file@percent }
+\newlabel{fig:base_pcb_photo}{{14}{8}{Base-station PCB used in the prototype hardware revision}{figure.14}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Printed prototype enclosures for the IntelliKeep tag and base station.}}{8}{figure.15}\protected@file@percent }
+\newlabel{fig:real_world_enclosures}{{15}{8}{Printed prototype enclosures for the IntelliKeep tag and base station}{figure.15}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {X}Base Station Firmware Architecture}{9}{section.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {X-A}}Provisioning and Configuration}{9}{subsection.10.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {X-B}}BLE Detection and ACK Handling}{9}{subsection.10.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {X-C}}Cloud and Local Interfaces}{9}{subsection.10.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {X-D}}Operational Summary}{9}{subsection.10.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XI}Networking and Protocols}{9}{section.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XI-A}}HTTP Timeouts}{9}{subsection.11.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XI-B}}TLS Configuration}{9}{subsection.11.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces NVS keys used by the base station firmware.}}{9}{table.3}\protected@file@percent }
+\newlabel{tab:nvs}{{III}{9}{NVS keys used by the base station firmware}{table.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {XII}MQTT Bridge and Home Assistant Integration}{9}{section.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XII-A}}Topic and Payload Conventions}{9}{subsection.12.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XII-B}}Example Payload}{9}{subsection.12.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XIII}Cloud Server Integration}{9}{section.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XIV}Web Server Backend and Data Model}{9}{section.14}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces Primary tasks and timers in firmware.}}{10}{table.4}\protected@file@percent }
+\newlabel{tab:tasks}{{IV}{10}{Primary tasks and timers in firmware}{table.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {V}{\ignorespaces HTTP timeouts used by the server bridge.}}{10}{table.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VI}{\ignorespaces Cloud API endpoints used by the base station.}}{10}{table.6}\protected@file@percent }
+\newlabel{tab:api}{{VI}{10}{Cloud API endpoints used by the base station}{table.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {XV}Database Schema and Data Model}{10}{section.15}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XV-A}}Entity Relationships}{10}{subsection.15.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XV-B}}Observation Storage}{10}{subsection.15.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XV-C}}Core Tables and Fields}{10}{subsection.15.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XV-D}}Schema Details}{10}{subsection.15.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XV-E}}Indexes and Views}{10}{subsection.15.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XVI}Backend Request Lifecycle}{10}{section.16}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XVI-A}}Authentication Flow}{10}{subsection.16.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XVI-B}}Base Station API Authorization}{10}{subsection.16.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VII}{\ignorespaces Core database fields by entity.}}{11}{table.7}\protected@file@percent }
+\newlabel{tab:db_fields}{{VII}{11}{Core database fields by entity}{table.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XVI-C}}Tag Creation Semantics}{11}{subsection.16.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XVI-D}}Out-of-Range vs Missing}{11}{subsection.16.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XVII}Notification and Alerting Pipeline}{11}{section.17}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XVIII}Local Status Dashboard (Device UI)}{11}{section.18}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XIX}Android Application Architecture}{11}{section.19}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XX}Web Dashboard}{11}{section.20}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXI}iOS Application}{11}{section.21}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXII}End-to-End Interaction Flow}{11}{section.22}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXII-A}}Boot and Service Bring-Up (Base Station)}{11}{subsection.22.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXII-B}}Provisioning Flow (SoftAP Portal)}{12}{subsection.22.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXII-C}}Tag Telemetry Pipeline (BLE $\rightarrow $ MQTT $\rightarrow $ Cloud)}{12}{subsection.22.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXII-D}}Central ACK Handshake (Out-of-Range Early Warning)}{12}{subsection.22.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXII-E}}Heartbeat and Configuration Synchronization}{12}{subsection.22.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXII-F}}Android Provisioning and Reconfiguration Flow}{12}{subsection.22.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXII-G}}Server-Side Offline and Missing-Tag Checks}{12}{subsection.22.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXIII}Operational Scenarios}{12}{section.23}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-A}}First-Time Provisioning}{12}{subsection.23.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-B}}Tag Enrollment (NFC or Manual)}{12}{subsection.23.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-C}}Missing Tag Detection}{13}{subsection.23.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-D}}Factory Reset}{13}{subsection.23.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-E}}Out-of-Range vs Missing}{13}{subsection.23.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-F}}Normal Presence Monitoring (Steady State)}{13}{subsection.23.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-G}}Out-of-Range Alert (Central Handshake Failure)}{13}{subsection.23.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-H}}Missing Alert (Stale Telemetry)}{13}{subsection.23.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-I}}Remote Reconfiguration Request}{13}{subsection.23.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-J}}Remote Factory Reset}{13}{subsection.23.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIII-K}}Name Synchronization (Base and Tag Renames)}{13}{subsection.23.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXIV}Security Considerations}{13}{section.24}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIV-A}}Threat Model}{13}{subsection.24.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXV}Deployment and Configuration}{13}{section.25}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VIII}{\ignorespaces Key server environment variables.}}{14}{table.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXVI}Build and Tooling}{14}{section.26}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXVII}Evaluation and Testing}{14}{section.27}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXVII-A}}Measured Results and Updated Hardware Findings}{14}{subsection.27.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXVII-B}}Hardware Bring-Up and Debugging Lessons}{14}{subsection.27.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXVIII}Performance and Reliability}{15}{section.28}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXIX}Hardware Bring-Up and Debugging Lessons}{15}{section.29}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIX-A}}Coin-Cell Power Delivery During BLE Initialization}{15}{subsection.29.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIX-B}}Switched Battery Divider Connectivity Fault}{15}{subsection.29.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {XXIX-C}}Tamper Detector Threshold Tuning}{15}{subsection.29.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {XXX}Validation and Verification}{15}{section.30}\protected@file@percent }
+\newlabel{sec:validation}{{XXX}{15}{Validation and Verification}{section.30}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {XXXI}Deliverables, Future Work, and Next Revision Priorities}{15}{section.31}\protected@file@percent }
+\newlabel{sec:future}{{XXXI}{15}{Deliverables, Future Work, and Next Revision Priorities}{section.31}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {IX}{\ignorespaces Validation and verification summary against proposal objectives.}}{16}{table.9}\protected@file@percent }
+\newlabel{tab:validation}{{IX}{16}{Validation and verification summary against proposal objectives}{table.9}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {XXXII}Conclusion}{16}{section.32}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  A: Extended API Reference}{16}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  B: Reason Codes}{16}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  C: Sample JSON Payloads}{16}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {C-A}}Observation Upload}{16}{subsection.Appendix.C.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {C-B}}Out-of-Range Alert}{16}{subsection.Appendix.C.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {C-C}}Heartbeat Response}{16}{subsection.Appendix.C.3}\protected@file@percent }
+\bibcite{espidf}{1}
+\bibcite{ble}{2}
+\bibcite{mqtt}{3}
+\bibcite{fcm}{4}
+\bibcite{ha}{5}
+\@writefile{lot}{\contentsline {table}{\numberline {X}{\ignorespaces Mobile API endpoints.}}{17}{table.10}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {XI}{\ignorespaces Reason codes for tag telemetry.}}{17}{table.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  D: Local Status Server Response Examples}{17}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {D-A}}Info Response}{17}{subsection.Appendix.D.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {D-B}}Tags Response}{17}{subsection.Appendix.D.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {XII}{\ignorespaces Android data models.}}{17}{table.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  E: Android Data Model Summary}{17}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Appendix\nobreakspace  F: SQL Schema Summary}{17}{section*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{References}{17}{section*.9}\protected@file@percent }
+\gdef \@abspage@last{17}

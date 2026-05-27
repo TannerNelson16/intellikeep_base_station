@@ -1,0 +1,215 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{hyperref}
+
+\definecolor{wildcatpurple}{RGB}{76,35,118}
+\definecolor{wildcatgold}{RGB}{214,154,91}
+\definecolor{softgray}{RGB}{70,70,70}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{items}[circle]
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{frametitle}{fg=black,bg=white}
+\setbeamercolor{item}{fg=wildcatpurple}
+\setbeamercolor{title}{fg=black}
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{subtitle}{size=\large}
+
+\setbeamercolor{footline}{fg=white,bg=wildcatpurple}
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=\paperwidth,ht=0.9cm,dp=0.08cm,leftskip=0pt,rightskip=0.2cm]{footline}%
+      \hfill\includegraphics[height=0.68cm]{/var/www/esp-idf-codespace/work/base_station/base_station/report/template/crops/wildcat_microfund_mark.png}%
+    \end{beamercolorbox}%
+  }%
+}
+
+\newcommand{\microfundtitle}[1]{%
+  {\fontsize{22}{24}\selectfont\bfseries\underline{#1}}\par\vspace{0.35cm}
+}
+
+\newenvironment{promptbox}{%
+  \begin{beamercolorbox}[wd=\textwidth,sep=0.42cm,rounded=true,shadow=false]{block body}%
+  \color{black}\justifying\normalsize
+}{%
+  \end{beamercolorbox}
+}
+
+\title{IntelliKeep}
+\subtitle{Wildcat Microfund Pitch}
+\author{Tanner Nelson}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \vspace{0.12cm}
+  \begin{center}
+    \includegraphics[width=0.34\linewidth]{/var/www/esp-idf-codespace/work/base_station/base_station/report/template/crops/wildcat_microfund_logo.png}
+
+    \vspace{0.65cm}
+    {\fontsize{24}{28}\selectfont IntelliKeep}\par
+    \vspace{0.2cm}
+    {\Large Tanner Nelson}\par
+    {\Large Intellidwell}\par
+    {\Large tanner.nelson@intellidwell.net}\par
+    \vspace{0.18cm}
+        {\normalsize Secure, property-wide asset tracking for homes, rentals, and small businesses}\par
+  \end{center}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Market Problem}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.61\textwidth}
+      \small\begin{promptbox}
+        \begin{itemize}
+          \item Property owners, contractors, and families all deal with the same expensive problem: small but important items go missing constantly.
+          \item Vacation rentals lose kitchen tools, electronics, and amenities between guest stays. Contractors lose time and money when tools disappear between trucks, shops, and job sites.
+          \item Existing consumer trackers depend on nearby phones and ecosystem participation, while enterprise systems are too expensive and complex for ordinary users.
+          \item There is a clear gap for a simple, affordable, self-contained system that can monitor many items across an entire property.
+        \end{itemize}
+      \end{promptbox}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \vspace{0.22cm}
+      \includegraphics[width=\linewidth]{/var/www/esp-idf-codespace/work/base_station/base_station/report/real_world_image_tag_base_enclosures.jpg}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Target Customers}
+  \begin{promptbox}
+    \begin{itemize}
+      \item \textbf{Primary:} vacation-rental and short-term property owners who need a non-invasive way to verify that items remain on site.
+      \item \textbf{Secondary:} contractors, landscapers, workshops, and small businesses managing shared tools and equipment.
+      \item \textbf{Additional segment:} families and homeowners who regularly lose track of valuable household items.
+      \item These customers value simplicity, privacy, low-cost scale, and reliable monitoring without depending on guests', employees', or family members' phones.
+    \end{itemize}
+  \end{promptbox}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Value Proposition}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.59\textwidth}
+      \small\begin{promptbox}
+        \begin{itemize}
+          \item IntelliKeep gives customers a reliable way to know whether tagged items are still on the property, recently seen, or missing.
+          \item It combines ultra-low-power tags, fast NFC onboarding, and a dedicated base station for consistent monitoring.
+          \item Customers get practical benefits immediately: less searching, fewer replacement purchases, and faster awareness when something has walked off.
+          \item The value is simple: professional-grade visibility with consumer-level simplicity and affordability.
+        \end{itemize}
+      \end{promptbox}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \vspace{0.1cm}
+      \includegraphics[width=0.96\linewidth]{/home/nelsonserver/Nextcloud/School/Master's Project/intellikeep_logo.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Validation of Problem}
+  \begin{promptbox}
+    \begin{itemize}
+      \item Customer validation included 13 structured respondents across likely target segments.
+      \item Respondents consistently confirmed that missing-item alerts and low-cost multi-item tracking are valuable.
+      \item Industry data also supports the need: construction and job-site theft alone is estimated in the hundreds of millions to over \$1 billion annually.
+      \item Short-term rental owners and households face the same underlying pain on a smaller scale: recurring loss, wasted time, and replacement cost.
+    \end{itemize}
+  \end{promptbox}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Validation of Solution}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \small\begin{promptbox}
+        \begin{itemize}
+          \item IntelliKeep is already beyond the idea stage, with working BLE tracking hardware, firmware, server infrastructure, PCB iterations, and enclosure work completed.
+          \item Validation responses showed strongest interest in automatic missing-item alerts, easy setup, and affordable large-scale tagging.
+          \item The solution tests well conceptually because it is easy to understand and clearly differentiated from phone-dependent consumer trackers.
+          \item The next step is not inventing the product, it is refining positioning and proving who buys first.
+        \end{itemize}
+      \end{promptbox}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \vspace{0.08cm}
+      \includegraphics[width=\linewidth]{/var/www/esp-idf-codespace/work/base_station/base_station/report/App_tag.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Pricing Strategy}
+  \begin{promptbox}
+    \begin{itemize}
+      \item Planned model: hardware plus subscription.
+      \item Starter package: 1 base station + 4 tags for \$129, with additional tags at \$19 each.
+      \item Subscription: \$4.95/month for monitoring, alerts, device management, and future integrations.
+      \item The strategy is based on projected hardware cost, scalability, and keeping first purchase simple enough to encourage adoption.
+    \end{itemize}
+  \end{promptbox}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Competitive Landscape}
+  \begin{promptbox}
+    \begin{itemize}
+      \item \textbf{Direct competitors:} Apple AirTag, Tile, and industrial asset-tracking platforms.
+      \item AirTag and Tile rely on nearby phones and crowdsourced networks, which breaks down in rentals, cabins, workshops, and job sites.
+      \item Industrial systems provide visibility, but they are too expensive and complex for everyday users and small operators.
+      \item IntelliKeep sits in the middle: self-install, low-cost, multi-item, property-wide tracking built specifically for these underserved environments.
+    \end{itemize}
+  \end{promptbox}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Management Team}
+  \begin{promptbox}
+    \begin{itemize}
+      \item Tanner Nelson, founder of Intellidwell and current sole operator of IntelliKeep.
+      \item Electrical engineering background with hands-on experience in embedded hardware, firmware, wireless systems, and supporting software infrastructure.
+      \item IntelliKeep has been built directly from in-house engineering work, which reduces cost and speeds iteration.
+      \item Near-term expansion would focus on manufacturing, certification, and business development support as the product moves toward launch.
+    \end{itemize}
+  \end{promptbox}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Current Status and Plan}
+  \begin{promptbox}
+    \begin{itemize}
+      \item Current status: working prototype hardware, firmware, server platform, pricing model, customer validation, and production-cost estimates are already in place.
+      \item The remaining work is commercialization work: certification, refinement, pilot readiness, and market entry.
+      \item Short-term objective: move IntelliKeep from a functioning engineering prototype to a launch-ready product with clear first-customer positioning.
+      \item Long-term objective: build a scalable asset-awareness platform for homes, rentals, and small businesses.
+    \end{itemize}
+  \end{promptbox}
+\end{frame}
+
+\begin{frame}
+  \microfundtitle{Marketing and Financial Snapshot}
+  \begin{promptbox}
+    \begin{itemize}
+      \item Customer acquisition plan: targeted online outreach, educational product demos, and partnerships with vacation-rental operators and property-management workflows.
+      \item Revenue model: starter hardware package plus recurring software subscription.
+      \item First-year goal: 25--50 starter-package customers, generating roughly \$4.7k--\$8k including early subscription revenue, before upside from add-on tags or multi-property use.
+    \end{itemize}
+  \end{promptbox}
+\end{frame}
+
+\end{document}

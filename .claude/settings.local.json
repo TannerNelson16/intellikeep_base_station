@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3:*)",
+      "Bash(/usr/bin/python3:*)",
+      "Bash(bash build.sh:*)",
+      "Bash(cat:*)",
+      "Bash(bash /work/base_station/build.sh:*)",
+      "Bash(unset:*)",
+      "Bash(. esp-idf-v5.5.1/esp-idf-v5.5.1/export.sh)",
+      "Bash(idf.py build:*)",
+      "Bash(./gradlew:*)",
+      "Bash(bash -c:*)",
+      "Bash(env -i HOME=$HOME PATH=/usr/bin:/bin:/usr/local/bin bash -c 'export PATH=\"\"\"\"$HOME/.local/bin:$PATH\"\"\"\" && unset IDF_PYTHON_ENV_PATH && source esp-idf-v5.5.1/esp-idf-v5.5.1/export.sh 2>&1 && idf.py build 2>&1')",
+      "Bash(find:*)",
+      "Bash(env -i HOME=$HOME PATH=/usr/bin:/bin:/usr/local/bin bash -c 'export PATH=\"\"$HOME/.local/bin:$PATH\"\" && cd /work/base_station/web && python3 setup_demo_account.py')",
+      "Bash(./venv/bin/python:*)",
+      "Bash(echo \"Copy updated script and restart service:\n\nsudo cp /home/nelsonserver/websites/intellikeep/demo_simulator.py /home/nelsonserver/websites/intellikeep/demo_simulator.py\nsudo systemctl restart intellikeep-demo-simulator.service\nsudo tail -f /var/log/intellikeep-demo-simulator.log\")",
+      "Bash(echo:*)",
+      "Bash(sudo cp:*)",
+      "Bash(sudo systemctl restart:*)",
+      "Bash(sudo tail:*)",
+      "Bash(/home/nelsonserver/websites/intellikeep/venv/bin/python3:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

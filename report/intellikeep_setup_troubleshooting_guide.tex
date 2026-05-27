@@ -1,0 +1,222 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{eso-pic}
+\usetikzlibrary{calc}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{tabularx}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue}
+\graphicspath{{/home/nelsonserver/Nextcloud/School/Master's Project/}}
+
+\definecolor{IKNavy}{HTML}{071D35}
+\definecolor{IKGold}{HTML}{FDBF2D}
+\definecolor{IKGray}{HTML}{B8BDC7}
+\definecolor{IKLight}{HTML}{F6F8FB}
+\definecolor{IKGreen}{HTML}{2EAD67}
+\definecolor{IKRed}{HTML}{C94B4B}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{IKNavy}{\textbf{IntelliKeep Setup Guide}}}
+\fancyhead[R]{\textcolor{IKNavy}{Quick Start and Troubleshooting}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\titleformat{\section}{\Large\bfseries\color{IKNavy}}{}{0em}{}
+\titleformat{\subsection}{\large\bfseries\color{IKNavy}}{}{0em}{}
+
+\newtcolorbox{ikcallout}[1][]{colback=IKLight,colframe=IKNavy,boxrule=0.8pt,arc=2mm,left=2mm,right=2mm,top=1.5mm,bottom=1.5mm,#1}
+\newtcolorbox{ikwarning}[1][]{colback=white,colframe=IKGold,boxrule=1pt,arc=2mm,left=2mm,right=2mm,top=1.5mm,bottom=1.5mm,#1}
+
+\AddToShipoutPictureBG*{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[IKNavy] (current page.north west) rectangle ([yshift=-0.35cm]current page.north east);
+    \fill[IKNavy] (current page.south west) rectangle ([yshift=0.35cm]current page.south east);
+  \end{tikzpicture}%
+}
+
+\begin{document}
+
+\begin{titlepage}
+\pagecolor{IKNavy}
+\color{white}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[IKGold] ($(current page.north west)+(0,-2.2)$) rectangle ($(current page.north east)+(0,-1.4)$);
+  \fill[IKGold] ($(current page.south west)+(0,1.0)$) rectangle ($(current page.south east)+(0,0.7)$);
+\end{tikzpicture}
+\vspace*{1.5cm}
+\begin{center}
+  \includegraphics[width=0.72\textwidth]{intellikeep_title.png}\\[1.2cm]
+  {\Huge \textbf{User Setup and Troubleshooting Guide}}\\[0.4cm]
+  {\Large For IntelliKeep base stations, BLE tags, and mobile onboarding}\\[0.8cm]
+\end{center}
+
+\begin{ikcallout}[colback=white!6!IKNavy,colframe=IKGold]
+\color{white}\textbf{What this guide does}\par
+This guide walks a first-time user from unopened hardware to a working IntelliKeep setup, then shows what to do when something does not behave as expected.
+\end{ikcallout}
+
+\vfill
+{\large Version 1.0 draft}
+\end{titlepage}
+
+\nopagecolor
+\color{black}
+
+\section{What IntelliKeep Includes}
+IntelliKeep has three parts:
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Tag}: attaches to the item you want to monitor.
+  \item \textbf{Base station}: stays plugged in and watches for nearby tags.
+  \item \textbf{App and web dashboard}: used to set things up and see status updates.
+\end{itemize}
+
+\begin{ikcallout}
+\textbf{What a healthy system looks like}\par
+The base station turns on, connects to Wi-Fi, appears online in the app, and shows the nearby tag as present.
+\end{ikcallout}
+
+\section{Before You Start}
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+You need & A powered IntelliKeep base station, at least one tag, a phone, and the Wi-Fi name and password for the location. \\
+Best setup location & Do the first setup with the tag and base station in the same room. \\
+Power tip & Use a stable USB power supply for the base station during setup. \\
+Battery tip & Setup is more reliable when the tag has a fresh battery. \\
+\end{tabularx}
+
+\section{Quick Setup}
+\subsection{1. Plug in the base station}
+Connect the base station to power and wait for it to finish booting.
+
+\subsection{2. Open the IntelliKeep app}
+Start the \textbf{Add Base Station} flow. The app should find the base station automatically.
+
+\subsection{3. Enter the Wi-Fi information}
+When the base station appears, enter:
+\begin{itemize}[leftmargin=1.2em]
+  \item Wi-Fi network name
+  \item Wi-Fi password
+  \item base station name, if the app asks for one
+\end{itemize}
+
+\begin{ikwarning}
+\textbf{Important}
+IntelliKeep setup is intended for a 2.4~GHz Wi-Fi network. If your phone is connected to a different network, setup can fail even when the password is correct.
+\end{ikwarning}
+
+\subsection{4. Wait for the base station to come online}
+After setup, the base station should connect to Wi-Fi and appear online in the app.
+
+\subsection{5. Add a tag}
+There are two ways to add a tag:
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Recommended}: tap the phone to the tag and use NFC quick add.
+  \item \textbf{If NFC does not work}: enter the tag MAC address manually in the app.
+\end{itemize}
+
+\subsection{6. Mount the tag}
+Before permanently attaching the tag:
+\begin{itemize}[leftmargin=1.2em]
+  \item Do the first setup before mounting anything permanently.
+  \item Do not completely surround the tag with metal, because metal can reduce BLE and NFC performance.
+  \item Do not mount the tag behind transparent or translucent material if ambient light can reach the optical tamper sensor, because this can cause false tamper triggers.
+  \item Make sure the battery can still be replaced after installation.
+\end{itemize}
+
+\section{First Check After Setup}
+After setup, confirm these three things:
+\begin{enumerate}[leftmargin=1.4em]
+  \item The base station shows \textbf{online}.
+  \item The tag appears under the correct base station.
+  \item The tag shows as \textbf{present} when it is nearby.
+\end{enumerate}
+
+\section{Troubleshooting}
+\subsection{The app cannot find the base station}
+Try these steps in order:
+\begin{enumerate}[leftmargin=1.4em]
+  \item Make sure the base station is plugged in.
+  \item Move your phone closer to the base station.
+  \item Refresh the add-base screen in the app.
+  \item If the base station was already configured before, reset it and try again.
+\end{enumerate}
+
+If it still does not appear, the phone may have denied a permission needed for discovery or the base station may not be in setup mode.
+
+\subsection{The base station turns on but never shows online}
+Check the following:
+\begin{itemize}[leftmargin=1.2em]
+  \item The Wi-Fi name and password are correct.
+  \item The network is 2.4~GHz.
+  \item The location has internet access.
+  \item The base station is close enough to the router for a reliable signal.
+\end{itemize}
+
+\subsection{The tag will not add}
+Try these steps:
+\begin{itemize}[leftmargin=1.2em]
+  \item Keep the tag next to the base station during setup.
+  \item If you are using NFC, scan the tag again and hold the phone in place for an extra second.
+  \item If you are entering the MAC address manually, check every character carefully.
+  \item Replace the tag battery if the tag does not respond.
+\end{itemize}
+
+\subsection{The tag shows up sometimes, but not reliably}
+This usually means one of the following:
+\begin{itemize}[leftmargin=1.2em]
+  \item the battery is weak,
+  \item the battery is not making solid contact,
+  \item the tag is too far from the base station,
+  \item or metal or dense material is blocking the BLE signal.
+\end{itemize}
+
+Move the tag closer to the base station and test again before changing anything else.
+
+\subsection{NFC quick add does not work}
+Try this:
+\begin{itemize}[leftmargin=1.2em]
+  \item Make sure NFC is turned on in the phone settings.
+  \item Hold the phone directly over the NFC area on the tag.
+  \item Keep the phone still for one to two seconds.
+  \item If possible, try a second phone, because NFC sensitivity varies.
+\end{itemize}
+
+If NFC still does not work, add the tag by MAC address and continue setup.
+
+\subsection{You want to start over}
+Use the reset or remove-base option in the app, wait for the base station to reboot, and repeat the setup steps with the base station and tag in the same room.
+
+\section{Reset and Recovery}
+\subsection{Reset the base station}
+Use this if the Wi-Fi password was entered incorrectly or the base station is being moved to a new location.
+\begin{enumerate}[leftmargin=1.4em]
+  \item Open the IntelliKeep app and select the base station.
+  \item Use the reset or reconfigure option in the app to clear the saved Wi-Fi settings.
+  \item Wait for the base station to reboot.
+  \item Run the \textbf{Add Base Station} flow again.
+  \item Enter the new Wi-Fi information.
+\end{enumerate}
+
+\subsection{Reset a tag}
+If a tag is already in the app but is acting strangely:
+\begin{itemize}[leftmargin=1.2em]
+  \item replace the battery with a fresh one,
+  \item add the tag again if needed,
+  \item and test it next to the base station before attaching it to the item.
+\end{itemize}
+
+\section{Simple Deployment Tips}
+\begin{itemize}[leftmargin=1.2em]
+  \item Give each base station and tag a clear name.
+  \item Keep a short note of which tag is attached to which item.
+\end{itemize}
+
+\end{document}

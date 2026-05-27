@@ -1,0 +1,1052 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{verbatim}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black
+}
+
+\graphicspath{{../}{../web/}{../web/charts/}}
+
+\title{IntelliKeep: An End-to-End BLE Asset Tracking System with Edge Base Station, Cloud Sync, and Mobile Alerts}
+
+\author{%
+  \IEEEauthorblockN{Tanner Nelson}
+  \IEEEauthorblockA{Department of Electrical and Computer Engineering\\
+  Weber State University\\
+  Ogden, Utah, USA\\
+  tanner.nelson@intellidwell.net}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+IntelliKeep is a complete asset and presence tracking system that combines low-power Bluetooth Low Energy (BLE) tags, an ESP32-based base station, a cloud server, and a mobile notification pipeline. The system is designed for real-time detection of missing items, signal-based proximity monitoring, and user-friendly onboarding. This report documents the full system architecture, firmware design, provisioning workflow, cloud integration, security posture, and mobile application design. The implementation highlights include a dual-path telemetry pipeline (MQTT and HTTPS), local captive-portal provisioning, a secure tag whitelist with token-gated enrollment, and automated server-side synchronization and notifications. The report also includes an expanded API reference, database schema description, and detailed firmware state-machine behavior suitable for replication and evaluation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+BLE, ESP32, IoT, asset tracking, MQTT, FreeRTOS, captive portal, Firebase Cloud Messaging
+\end{IEEEkeywords}
+
+\section{Introduction}
+IntelliKeep is a presence monitoring and theft-prevention system. The primary use case is asset protection for property owners---particularly vacation rental operators, small business owners, and facilities managers---who need timely alerts when valuable assets leave the property or are moved outside of an expected range. Examples include computers, TVs, kitchen appliances, and other items at risk of theft.
+
+The system uses a low-power, room-scale approach that combines BLE tag beacons and a fixed base station that bridges local radio telemetry to cloud services. The key design goals are: (1) quick onboarding without custom phone configuration, (2) reliable detection of out-of-range or missing assets, (3) integration with both home automation and cloud dashboards, and (4) security controls appropriate for a property-operator deployment.
+
+The system uses BLE advertisements for continuous, low-power telemetry while also supporting short central connections for acknowledgment and out-of-range signaling. A base station implemented on ESP32 receives advertisements, stores local configuration in non-volatile storage (NVS), and publishes to MQTT (for local automation) as well as HTTPS endpoints (for cloud sync and mobile alerts). A Flask-based server persists data, manages user accounts and tags, and dispatches mobile push notifications through Firebase Cloud Messaging (FCM).
+
+\section{System Requirements and Design Objectives}
+The system design is informed by both functional and non-functional requirements.
+
+\subsection{Functional Requirements}
+\begin{itemize}
+  \item Detect nearby tags via BLE advertisements and record telemetry.
+  \item Identify out-of-range or missing assets and generate alerts for property owners.
+  \item Support onboarding without developer tools through a captive portal.
+  \item Provide local and cloud data paths (MQTT and HTTPS).
+  \item Enable mobile access to bases and tags with login and settings.
+  \item Support basic tag enrollment using NFC and MAC address input.
+\end{itemize}
+
+\subsection{Non-Functional Requirements}
+\begin{itemize}
+  \item Low power operation on tags and always-on base station.
+  \item Resilient Wi-Fi connection with automatic reconnection.
+  \item Secure API access using per-base API keys.
+  \item Reasonable response time for missing-tag notifications.
+  \item Maintainable firmware with modular ESP-IDF components.
+\end{itemize}
+
+\section{System Overview}
+Fig.~\ref{fig:logo} shows the IntelliKeep branding. Fig.~\ref{fig:ik-system-flow} provides the actual end-to-end system architecture derived from the repository implementation. BLE tags periodically broadcast manufacturer data. The base station scans and filters by a whitelist, stores telemetry, optionally performs a brief central connection to send an ACK, and publishes results to MQTT and the cloud server. The cloud server updates a SQL database and triggers push notifications. Users interact with the system via a web dashboard and a mobile app.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.55\linewidth]{intellikeep_logo.png}
+  \caption{IntelliKeep system branding.}
+  \label{fig:logo}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{intellikeep_title.png}
+  \caption{Project title artwork used for documentation.}
+  \label{fig:architecture}
+\end{figure}
+
+\input{intellikeep_flowcharts}
+
+\section{System Architecture}
+The system consists of four primary layers, as shown in Fig.~\ref{fig:ik-system-flow}:
+\begin{itemize}
+  \item \textbf{Tag Layer}: BLE tags broadcast telemetry and optionally accept ACK connections.
+  \item \textbf{Edge Layer}: an ESP32 base station handles BLE scan/central operations and bridges data to cloud and local MQTT.
+  \item \textbf{Cloud Layer}: Flask server with SQL database and push notification pipeline.
+  \item \textbf{Client Layer}: Android mobile app and web dashboard.
+\end{itemize}
+
+\subsection{Data Flow Summary}
+\begin{enumerate}
+  \item Tag advertises manufacturer data.
+  \item Base station receives advertisement, checks whitelist, and publishes MQTT telemetry.
+  \item Base station posts observations to the server via HTTPS.
+  \item Server writes telemetry to SQL and computes tag status.
+  \item Server sends push notifications (FCM) for missing or out-of-range events.
+  \item Mobile app displays tag and base status, and issues local notifications.
+\end{enumerate}
+
+\section{End-to-End Interaction Flow}
+This section consolidates the actual control flow and data flow as implemented in the firmware, server, and Android client. All steps are grounded in the code paths in the repository.
+
+\subsection{Boot and Service Bring-Up (Base Station)}
+\begin{enumerate}
+  \item NVS is initialized; if the NVS format is incompatible, it is erased and re-initialized (\texttt{main.c}).
+  \item The TCP/IP stack and default event loop are created, and a FreeRTOS event group is allocated for Wi-Fi state.
+  \item The reset button GPIO is configured and a task begins polling at 100~ms intervals. A 10~s hold clears Wi-Fi credentials and reboots into AP mode.
+  \item The whitelist is loaded from NVS keys \texttt{m00..m31}/\texttt{n00..n31}.
+  \item If no \texttt{wifi\_ssid} is present, the SoftAP onboarding portal starts and blocks until provisioning is complete.
+  \item The device repeatedly attempts STA connection with exponential backoff (5~s, 10~s, 20~s, 30~s max).
+  \item Wi-Fi event handlers are registered and a monitor task begins re-connecting when disconnect events occur.
+  \item MQTT, server bridge, BLE central hooks, BLE scanner, and the local status server are started.
+\end{enumerate}
+
+\subsection{Provisioning Flow (SoftAP Portal)}
+\begin{enumerate}
+  \item The base station starts a SoftAP named \texttt{IK-Base-Setup} and runs an HTTP server on port~80.
+  \item A captive DNS responder redirects common OS probe URLs to the portal root.
+  \item The portal \texttt{/save} handler extracts Wi-Fi SSID, password, app username, app password, and base name; these are stored in NVS under the \texttt{ikcfg} namespace.
+  \item The device reboots and enters STA mode using the stored credentials.
+  \item Optional tag enrollment is supported through \texttt{/token} (issue token with 5-minute TTL) and \texttt{/register\_tag?mac=...&token=...} (one-time token consumption).
+\end{enumerate}
+
+\subsection{Tag Telemetry Pipeline (BLE $\rightarrow$ MQTT $\rightarrow$ Cloud)}
+\begin{enumerate}
+  \item The BLE scanner runs in passive mode (interval/window 0x0060), parses advertising fields, and checks manufacturer data for company ID 0x1337.
+  \item When a valid payload is found, the base station publishes a JSON state payload to \texttt{intellikeep/base/<MAC>} via MQTT.
+  \item The whitelist module updates local telemetry state (battery, tamper, reason, RSSI, last seen time).
+  \item The same observation is submitted to the cloud via \texttt{POST /api/v1/observations} with \texttt{X-API-Key}.
+  \item The server records a \texttt{TagObservation}. If the tag was previously missing and is now present, a ``tag found'' push notification is sent.
+\end{enumerate}
+
+\subsection{Central ACK Handshake (Out-of-Range Early Warning)}
+Fig.~\ref{fig:ik-base-flow} summarizes the scanner-to-central handoff used by the base station.
+\begin{enumerate}
+  \item When a whitelisted advertisement arrives and the central is idle, the scanner cancels scanning and requests a central connection.
+  \item The central connects, discovers service UUID 0xFFF0 and characteristic UUID 0xFFF1, and writes a one-byte ACK (0x01).
+  \item After a 100~ms delay, the central disconnects and resumes scanning.
+  \item If the connection fails after the retry budget (\texttt{CONNECT\_RETRY\_LIMIT} = 2), an out-of-range alert is posted to \texttt{/api/v1/alerts}.
+\end{enumerate}
+
+\subsection{Heartbeat and Configuration Synchronization}
+Fig.~\ref{fig:ik-heartbeat-flow} shows the periodic synchronization path used by the deployed firmware.
+\begin{enumerate}
+  \item The server bridge sends \texttt{GET /api/v1/base/info} every 15~s with the API key.
+  \item The server updates \texttt{last\_seen} and returns base metadata, tag list, and flags (\texttt{trigger\_reconfigure}, \texttt{trigger\_factory\_reset}).
+  \item The base station syncs tag names and presence state from the response and updates the stored base name in NVS.
+  \item If the server requests reconfiguration, the base station clears the stored SSID and reboots into AP mode. If a factory reset is requested, NVS is erased and the device reboots.
+\end{enumerate}
+
+\subsection{Android Provisioning and Reconfiguration Flow}
+\begin{enumerate}
+  \item The Android app connects to \texttt{IK-Base-Setup} using \texttt{WifiNetworkSpecifier} (Android 10+).
+  \item The app posts credentials to \texttt{http://192.168.4.1/save} using a form body compatible with the portal.
+  \item To reconfigure a deployed base, the app calls \texttt{POST /api/mobile/bases/\{id\}/reconfigure}.
+  \item The server sets \texttt{trigger\_reconfigure=true}; on the next heartbeat the base station reboots into AP mode.
+\end{enumerate}
+
+\subsection{Server-Side Offline and Missing-Tag Checks}
+\begin{enumerate}
+  \item The server defines \texttt{check\_offline\_base\_stations()} and \texttt{run\_missing\_check\_cycle()} to detect offline bases and stale tag data.
+  \item A base is offline when \texttt{last\_seen} is older than \texttt{BASE\_OFFLINE\_THRESHOLD\_MINUTES}. A one-time offline notification is issued using \texttt{offline\_notified}.
+  \item A tag is marked missing when its last observation is older than \texttt{MISSING\_THRESHOLD\_MINUTES}. Missing notifications are suppressed if the base is offline.
+  \item These checks are implemented as callable functions; the repository does not include an in-process scheduler, so they are intended to be invoked externally.
+\end{enumerate}
+
+\section{Operational Scenarios}
+This section describes the system behavior under common usage scenarios.
+
+\subsection{First-Time Provisioning}
+\begin{enumerate}
+  \item User powers the base station and connects to the \texttt{IK-Base-Setup} Wi-Fi network.
+  \item Captive portal launches and requests Wi-Fi credentials and account credentials.
+  \item The base station stores credentials in NVS and reboots into STA mode.
+  \item After obtaining an IP address, the base station self-registers with the server.
+\end{enumerate}
+
+\subsection{Tag Enrollment (NFC or Manual)}
+\begin{enumerate}
+  \item User scans an NFC tag containing the BLE MAC address.
+  \item App normalizes the MAC format and prompts for a friendly name.
+  \item App posts the MAC/name to \texttt{/api/mobile/bases/\{id\}/tags}.
+  \item Base station receives updates on the next heartbeat and syncs NVS.
+\end{enumerate}
+
+\subsection{Missing Tag Detection}
+\begin{enumerate}
+  \item Tag stops responding or moves out of range.
+  \item Base station fails to connect and posts an out-of-range alert.
+  \item Server creates an alert and dispatches a push notification.
+  \item Mobile app shows a high-priority missing-tag alert.
+\end{enumerate}
+
+\subsection{Factory Reset}
+\begin{enumerate}
+  \item User holds GPIO0 for 10 seconds or server sets reset flag.
+  \item Base station erases NVS credentials and reboots into AP mode.
+  \item User re-provisions with new Wi-Fi credentials.
+\end{enumerate}
+
+\subsection{Out-of-Range vs Missing}
+The system distinguishes short-term out-of-range events from longer missing states. Out-of-range is triggered immediately when the base station fails to establish a BLE ACK connection; missing is derived by the server when telemetry is stale beyond the configured threshold. This two-tier approach avoids excessive missing alerts while still providing rapid early warnings.
+
+\subsection{Normal Presence Monitoring (Steady State)}
+\begin{enumerate}
+  \item Tags broadcast manufacturer data with battery, tamper, and reason fields.
+  \item The BLE scanner parses the advertisement, publishes an MQTT state payload, and updates the whitelist entry.
+  \item A matching observation is posted to the cloud server; \texttt{last\_seen} is updated via API key middleware.
+  \item The mobile app displays the latest status and can show historical observations from the server.
+\end{enumerate}
+
+\subsection{Out-of-Range Alert (Central Handshake Failure)}
+\begin{enumerate}
+  \item The scanner detects a whitelisted tag and cancels scanning.
+  \item The central attempts to connect, discover the ACK characteristic, and write an ACK.
+  \item If the connection fails after retries, the base station submits \texttt{status=out\_of\_range} to \texttt{/api/v1/alerts}.
+  \item The server inserts a \texttt{TagObservation} with reason code 5 and sends a push notification.
+\end{enumerate}
+
+\subsection{Missing Alert (Stale Telemetry)}
+\begin{enumerate}
+  \item A tag stops sending advertisements or cannot be reached for an extended period.
+  \item The server-side missing check compares the last observation timestamp to \texttt{MISSING\_THRESHOLD\_MINUTES}.
+  \item If stale and the base is online, the server inserts a missing observation (reason code 6) and sends an FCM alert.
+  \item If the base is offline, the missing observation is still recorded but notifications are suppressed.
+\end{enumerate}
+
+\subsection{Remote Reconfiguration Request}
+\begin{enumerate}
+  \item The user triggers reconfiguration in the Android app settings.
+  \item The mobile API sets \texttt{trigger\_reconfigure} for the base station.
+  \item On the next heartbeat, the base station clears the stored SSID, stops network services, and reboots.
+  \item The user connects to \texttt{IK-Base-Setup} and posts new credentials to the portal.
+\end{enumerate}
+
+\subsection{Remote Factory Reset}
+\begin{enumerate}
+  \item A base is deleted in the web UI or mobile UI, which sets \texttt{trigger\_factory\_reset}.
+  \item On the next heartbeat, the base station erases NVS and reboots.
+  \item The device returns to SoftAP mode and must be re-provisioned to rejoin the system.
+\end{enumerate}
+
+\subsection{Name Synchronization (Base and Tag Renames)}
+\begin{enumerate}
+  \item When a base or tag is renamed in mobile settings, the server updates the database and attempts to push a local HTTP PATCH to the base station.
+  \item The status server exposes \texttt{/api/base\_name} and \texttt{/api/tag\_name} to apply these updates.
+  \item If the local push fails, the change is still reflected in the next heartbeat response and synchronized by the base.
+\end{enumerate}
+
+\section{BLE Tag Hardware}
+\textbf{Note:} The repository includes tag hardware design assets under \texttt{schematic\_pcb/Tag\_Rev2}, including manufacturing outputs. The current firmware also exposes the intended hardware interfaces directly through the \texttt{tag\_hw} module. This section therefore documents the implemented tag hardware architecture rather than a purely hypothetical reference design.
+
+\subsection{Core Components}
+The implemented tag design includes the following functional blocks:
+\begin{itemize}
+  \item BLE SoC with integrated 2.4~GHz radio and MCU, running ESP-IDF firmware.
+  \item Battery measurement path sampled through ADC1 channel~3.
+  \item Dedicated tamper input read by firmware as a digital GPIO.
+  \item NFC field-detect input, with provision for NFC power control in firmware.
+  \item Deep-sleep wake logic for periodic and event-driven operation.
+\end{itemize}
+
+\subsection{Power System}
+The tag uses periodic advertising and stays in deep sleep between events. A typical duty cycle is a short wake to transmit advertisements and optional sensor readout. Target design constraints:
+\begin{itemize}
+  \item Average current: TBD based on advertisement interval and payload length.
+  \item Peak current: BLE TX burst during advertisements.
+  \item Battery selection: CR2032 or small Li-ion; capacity TBD.
+\end{itemize}
+
+\subsection{Sensors and Inputs}
+The current firmware maps the tag inputs as follows:
+\begin{itemize}
+  \item Tamper sensor: a comparator-driven digital input that asserts HIGH on tamper.
+  \item NFC field detect: a digital input used as a wake/event source when an NFC field is present.
+  \item Battery measurement: ADC-based reading with a switched measurement path to reduce standby drain.
+\end{itemize}
+In the present code base, a development configuration is still enabled (\texttt{USE\_PRODUCTION\_HARDWARE = 0}), so several production GPIO assignments are compiled out during bench testing. The production intent is nevertheless explicit in the firmware definitions.
+
+\subsection{RF and Antenna}
+The tag uses a 2.4~GHz antenna optimized for BLE. PCB antenna or chip antenna is acceptable with proper matching. Range is influenced by enclosure material, antenna placement, and RF environment. The firmware uses RSSI values captured by the base station to infer proximity and signal conditions.
+
+\section{BLE Tag Firmware}
+The repository includes a dedicated tag firmware application with modules for BLE, hardware access, configuration storage, and application control. The behavior described below is therefore derived from the implementation itself rather than inferred only from the base station.
+
+\subsection{Advertisement Format}
+The base station expects manufacturer data with company ID \texttt{0x1337} and a minimum payload length of 5 bytes. The fields are:
+\begin{table}[t]
+  \centering
+  \caption{BLE advertisement manufacturer payload (expected).}
+  \label{tab:ble_payload}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Byte} & \textbf{Field} & \textbf{Description} \\
+    \midrule
+    0-1 & Company ID & 0x1337 (little endian) \\
+    2 & Battery & Battery percentage (0-100) \\
+    3 & Flags & Bit 0 = tamper state \\
+    4 & Reason & 0=timer, 1=tamper, 2=NFC, 3+=alert \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{ACK Service}
+The tag exposes a custom GATT service with UUID 0xFFF0 and a characteristic 0xFFF1. The base station connects, discovers the characteristic, and writes a one-byte ACK (0x01). In the implemented firmware, receipt of this ACK is used to distinguish a successful check-in from a retry condition before the tag re-enters deep sleep.
+
+\subsection{State Machine}
+Fig.~\ref{fig:ik-tag-flow} illustrates the implemented tag control flow. The major states are:
+\begin{itemize}
+  \item \textbf{Sleep}: low-power state between wakeups.
+  \item \textbf{Wake and classify}: determine whether the wake source was periodic, tamper-driven, or NFC-driven.
+  \item \textbf{Advertise}: transmit manufacturer payload containing battery, tamper, and reason fields.
+  \item \textbf{ACK wait}: expose the ACK characteristic and wait for a short central connection from the base station.
+  \item \textbf{Retry or normal sleep}: use a shorter retry schedule when no connection or no ACK is received; otherwise return to the normal deep-sleep interval.
+\end{itemize}
+
+\section{Base Station Hardware}
+The base station uses an ESP32 class device with Wi-Fi and BLE radio. Key hardware features include:
+\begin{itemize}
+  \item ESP32 SoC with dual-mode Wi-Fi/BLE.
+  \item GPIO0 reset button used for provisioning reset.
+  \item Power supply for always-on operation.
+\end{itemize}
+
+\subsection{Reset Button}
+GPIO0 is configured as an input with pull-up enabled. The firmware treats the button as active-low. A 10-second hold clears Wi-Fi credentials and reboots into provisioning.
+
+\section{Base Station Firmware Architecture}
+The firmware is modular and built with ESP-IDF components. The main entry point (\texttt{main.c}) initializes NVS, Wi-Fi, and event loops, then starts services in the following order:
+\begin{enumerate}
+  \item Provisioning portal (if not configured)
+  \item Wi-Fi station connection with retry/backoff
+  \item Wi-Fi monitoring and reconnection task
+  \item MQTT bridge
+  \item Cloud server bridge
+  \item BLE scanner and BLE central hooks
+  \item Local status dashboard web server
+\end{enumerate}
+
+\subsection{Task and Timer Summary}
+\begin{table}[t]
+  \centering
+  \caption{Primary tasks and timers in firmware.}
+  \label{tab:tasks}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Name} & \textbf{Purpose} & \textbf{Notes} \\
+    \midrule
+    reset\_btn & Monitor GPIO0 & 100~ms polling interval \\
+    wifi\_monitor & Wi-Fi reconnect and triggers & 30~s periodic wait \\
+    server\_hb & Heartbeat HTTPS task & 8~KB stack \\
+    dns\_cap & Captive DNS responder & UDP port 53 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Reset Button Handling}
+The reset button task samples GPIO0 every 100~ms and accumulates a hold timer. After a 10-second hold, Wi-Fi credentials are erased from NVS and the device reboots into provisioning mode. A short press does not alter state.
+
+\subsection{Wi-Fi Provisioning}
+If the base station is not provisioned, it starts a SoftAP (SSID \texttt{IK-Base-Setup}), captive DNS server, and HTTP portal. The portal accepts Wi-Fi credentials, user credentials, and a base station name, storing them in NVS. Tag enrollment uses a short-lived onboarding token, served by \texttt{GET /token}. Tags are added by calling \texttt{/register\_tag} with a MAC address and token. Tokens are stored in NVS with expiration, enforced via one-time use.
+
+\subsection{Wi-Fi Reconnection}
+The firmware sets a 10-second reconnect delay after disconnect and increases the delay to 30~s after multiple failures. During initial boot, the connection loop uses exponential backoff (5~s, 10~s, 20~s, 30~s max).
+
+\subsection{Persistent Configuration}
+Table~\ref{tab:nvs} summarizes persistent keys used by the firmware. This storage is isolated into NVS namespaces to separate provisioning, whitelist, and onboarding tokens.
+
+\begin{table}[t]
+  \centering
+  \caption{NVS keys used by the base station firmware.}
+  \label{tab:nvs}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \textbf{Namespace} & \textbf{Keys} \\
+    \midrule
+    \texttt{ikcfg} & \texttt{wifi\_ssid}, \texttt{wifi\_pass}, \texttt{app\_user}, \texttt{app\_upass}, \texttt{base\_name} \\
+    \texttt{ikcfg} & \texttt{mqtt\_uri}, \texttt{mqtt\_user}, \texttt{mqtt\_pass} \\
+    \texttt{ikcfg} & \texttt{srv\_key} (cloud API key) \\
+    \texttt{ikwhite} & \texttt{mXX} / \texttt{nXX} (tag MACs and names) \\
+    \texttt{iktoken} & short-lived onboarding tokens \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{BLE Scanner}
+The BLE scanner runs in passive mode with interval and window set to 0x0060 and a scan duration of \texttt{BLE\_HS\_FOREVER}. Manufacturer data is parsed and only processed if the company ID matches 0x1337. The scanner publishes telemetry to MQTT and calls \texttt{whitelist\_update\_observation()} to update internal state and forward data to the server bridge.
+
+\subsubsection{Scan Callback Behavior}
+Each advertisement is parsed with NimBLE advertising field utilities. If the whitelist contains the MAC, the scanner attempts a central handshake (unless the central is busy). If the tag is not whitelisted, the advertisement is logged and ignored. When scanning stops, the scanner restarts automatically unless the central is still busy.
+
+\subsection{Whitelist Management}
+A whitelist of up to 32 tags is stored in NVS (keys \texttt{m00..m31} and \texttt{n00..n31}). The whitelist supports add, remove, and rename operations. MAC address strings are parsed in \texttt{AA:BB:CC:DD:EE:FF} format, and reversed MAC representations are normalized if encountered.
+
+\subsubsection{Tag Limits}
+The firmware enforces a fixed maximum of 32 tags. Attempts to exceed this limit return an error, which is surfaced in the local REST API response.
+
+\subsection{BLE Central Handshake}
+The BLE central component uses NimBLE to connect to a tag after a whitelist match. The sequence is shown in Fig.~\ref{fig:ik-base-flow} and proceeds as follows:
+\begin{enumerate}
+  \item Stop scanning and initiate a connection to the tag address.
+  \item Discover the ACK service UUID 0xFFF0.
+  \item Discover characteristic UUID 0xFFF1.
+  \item Write a one-byte ACK (0x01).
+  \item Wait 100~ms, then disconnect and resume scanning.
+\end{enumerate}
+
+If connection fails after retry attempts, the base station sends an out-of-range alert to the server. This provides a fast indication of weak signal or missing tag without waiting for extended timeouts.
+
+\subsubsection{Retry Budget}
+The central logic uses a finite retry budget for failed connections. After the final failure, it schedules an out-of-range alert task that posts to the server. This behavior is designed to favor early warning over delayed missing detection.
+
+\subsection{Server Bridge}
+The server bridge is an HTTPS client that performs:
+\begin{itemize}
+  \item Self-registration using username, password, base name, and MAC address.
+  \item Heartbeat requests every 15~s to \texttt{/api/v1/base/info}.
+  \item Observation uploads to \texttt{/api/v1/observations}.
+  \item Alerts for out-of-range or missing tags to \texttt{/api/v1/alerts}.
+\end{itemize}
+
+\subsubsection{HTTP Client Behavior}
+The registration flow uses an explicit open/write/read pattern to capture JSON responses and store the returned API key. Subsequent POSTs use a standard request body and the \texttt{X-API-Key} header for authentication. HTTP timeouts are set to 10--15 seconds depending on operation.
+
+\subsection{Tag Synchronization}
+The heartbeat response contains a list of tags and flags for reconfiguration or factory reset. The base station compares server tags to local NVS entries and adds, removes, or renames tags as needed.
+
+\subsection{MQTT Bridge}
+The MQTT client uses NVS settings to connect to a broker. When connected, it publishes Home Assistant discovery payloads for each whitelisted tag. The discovery payloads define battery, tamper, RSSI, status, and presence entities with retained configuration.
+
+\subsection{Local Status Server}
+The device hosts a local dashboard and a set of REST endpoints for local configuration and status data. The UI performs periodic fetches to endpoints like \texttt{/api/info} and \texttt{/api/tags} and supports posting to \texttt{/api/mqtt}, \texttt{/api/server}, and \texttt{/api/wifi} for configuration updates.
+
+\section{Firmware Module Deep Dive}
+This section expands the internal behavior of each firmware module, including state transitions, inputs, outputs, and failure modes.
+
+\subsection{HTTP Portal and Captive DNS}
+The portal runs in SoftAP mode with a lightweight HTTP server. Captive portal behavior is implemented by responding to known OS connectivity checks and redirecting to the root configuration page. A DNS task listens on UDP port 53 and answers all queries with the AP IP address, forcing the client browser to resolve to the portal.
+
+\textbf{Key endpoints}:
+\begin{itemize}
+  \item \texttt{/} (GET): HTML form for Wi-Fi and account credentials.
+  \item \texttt{/save} (POST): Persist credentials to NVS and reboot.
+  \item \texttt{/token} (GET): Issue a one-time onboarding token.
+  \item \texttt{/register\_tag} (GET): Register a tag using token and MAC.
+\end{itemize}
+
+\subsection{Onboarding Tokens}
+Tokens are 12-character hexadecimal values generated from random bytes and stored as NVS keys under the \texttt{iktoken} namespace. Each token has an expiry timestamp; tokens are single-use and removed once consumed.
+
+\subsubsection{Token Lifetime}
+The portal issues tokens with a five-minute lifetime (300~s). This short TTL reduces the window for unauthorized tag registration if a token is observed or leaked.
+
+\subsection{Whitelist Storage and Synchronization}
+The whitelist module stores up to 32 tags in NVS. Each entry persists a MAC and an optional name. The module provides add, remove, and rename operations, as well as MAC parsing helpers. When a tag is added through the local API or portal, the module sends a best-effort registration request to the cloud using the server bridge. If the cloud is unavailable, the tag remains locally active and will be synchronized during the next heartbeat.
+
+\subsection{Server Bridge: Self-Registration}
+If no API key is found in NVS, the base station performs self-registration by posting \texttt{username}, \texttt{password}, \texttt{base\_name}, and \texttt{mac\_address} to \texttt{/api/v1/bases/register}. The response contains an API key that is stored in NVS. The base station then begins heartbeats and observation uploads.
+
+\subsection{Server Bridge: Heartbeat}
+The heartbeat task runs every 15 seconds. It sends a GET request to \texttt{/api/v1/base/info}, updates \texttt{last\_seen}, and parses a JSON response containing base name updates, tag lists, and trigger flags. If a factory reset flag is set, the base station wipes NVS and reboots. If reconfiguration is requested, the base station clears Wi-Fi credentials and reboots into AP provisioning.
+
+\subsection{MQTT Home Assistant Discovery}
+For each whitelisted tag, the base station publishes Home Assistant discovery entries with retained QoS=1. The sensors include battery percentage, tamper flag, RSSI, reason/status, and presence. This allows the Home Assistant instance to automatically create UI entities without manual configuration.
+
+\subsection{Status Server REST API}
+The local status server exposes a concise REST API for device status and configuration. The following endpoints are implemented:
+\begin{table}[t]
+  \centering
+  \caption{Local status server REST endpoints.}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Endpoint} & \textbf{Method} & \textbf{Purpose} \\
+    \midrule
+    \texttt{/api/info} & GET & Base status (Wi-Fi, MQTT, server) \\
+    \texttt{/api/tags} & GET & List tags and latest telemetry \\
+    \texttt{/api/tags} & POST & Add or rename a tag \\
+    \texttt{/api/tags} & DELETE & Remove a tag by MAC \\
+    \texttt{/api/mqtt} & POST & Update MQTT configuration \\
+    \texttt{/api/server} & POST & Store API key for cloud sync \\
+    \texttt{/api/wifi} & POST & Update Wi-Fi credentials \\
+    \texttt{/api/factory\_reset} & POST & Erase credentials and reboot \\
+    \texttt{/api/base\_name} & PATCH & Rename base station (server push) \\
+    \texttt{/api/tag\_name} & PATCH & Rename tag (server push) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Networking and Protocols}
+\subsection{HTTP Timeouts}
+\begin{table}[t]
+  \centering
+  \caption{HTTP timeouts used by the server bridge.}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Operation} & \textbf{Timeout} & \textbf{Notes} \\
+    \midrule
+    Registration & 15~s & Uses open/write/read pattern \\
+    POST observations & 10~s & HTTPS POST with API key header \\
+    Heartbeat & 10~s & HTTPS GET with response body parse \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{TLS Configuration}
+The HTTPS client disables certificate common-name checks and does not attach a CA bundle. This is a known limitation and should be replaced by certificate pinning or CA validation in future work.
+
+\section{MQTT Bridge and Home Assistant Integration}
+The MQTT bridge publishes telemetry to topics of the form \texttt{intellikeep/base/<MAC>}. When tags are added or when MQTT connects, the firmware publishes Home Assistant discovery payloads for battery, tamper, RSSI, reason, and presence. These payloads embed device metadata and are retained with QoS~1 so that a home automation server can auto-discover tags.
+
+\subsection{Topic and Payload Conventions}
+\begin{itemize}
+  \item State topic: \texttt{intellikeep/base/<MAC>} (JSON payload)
+  \item Home Assistant discovery: \texttt{homeassistant/<sensor type>/intellikeep\_<MAC>\_<metric>/config}
+\end{itemize}
+
+\subsection{Example Payload}
+\begin{verbatim}
+{
+  "battery": 85,
+  "tamper": 0,
+  "reason": 0,
+  "rssi": -65,
+  "present": 1
+}
+\end{verbatim}
+
+\section{Cloud Server Integration}
+The server bridge is a HTTPS client that synchronizes telemetry and device state with a Flask web backend hosted at \texttt{https://intellikeep.net}. The base station stores an API key in NVS and includes it in the \texttt{X-API-Key} header for authentication. It supports:
+\begin{itemize}
+  \item \textbf{Self-registration}: the base station sends username, password, base name, and MAC to obtain an API key.
+  \item \textbf{Heartbeat}: periodic \texttt{/api/v1/base/info} requests update \texttt{last\_seen} and synchronize tag names and activation states.
+  \item \textbf{Observation uploads}: \texttt{/api/v1/observations} for telemetry storage and notification triggers.
+  \item \textbf{Alerts}: \texttt{/api/v1/alerts} for out-of-range or missing tag events.
+\end{itemize}
+
+Table~\ref{tab:api} summarizes the implemented base station API.
+
+\begin{table*}[t]
+  \centering
+  \caption{Cloud API endpoints used by the base station.}
+  \label{tab:api}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Endpoint} & \textbf{Method} & \textbf{Purpose} \\
+    \midrule
+    \texttt{/api/v1/bases/register} & POST & Self-register base station and return API key \\
+    \texttt{/api/v1/base/info} & GET & Heartbeat and tag sync, returns reconfigure flags \\
+    \texttt{/api/v1/base/tags} & POST & Register tag to server-side whitelist \\
+    \texttt{/api/v1/base/tags} & DELETE & Remove tag by MAC address \\
+    \texttt{/api/v1/observations} & POST & Record telemetry observations \\
+    \texttt{/api/v1/alerts} & POST & Missing or out-of-range alerts \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{Web Server Backend}
+The backend is implemented as a Flask application with SQLAlchemy for database access. Authentication uses session cookies and Flask-Login for web pages, while the base station API is authenticated using an \texttt{X-API-Key} header.
+
+\subsection{Mobile API}
+The mobile API supports login, registration, base listing, tag listing, and settings. These routes require authentication and map directly to the Android client. Highlights include:
+\begin{itemize}
+  \item \texttt{/api/mobile/login} and \texttt{/api/mobile/register}
+  \item \texttt{/api/mobile/bases} and \texttt{/api/mobile/bases/\{id\}/tags}
+  \item \texttt{/api/mobile/register\_fcm} for push registration
+  \item \texttt{/api/mobile/settings/data} for the settings screen
+\end{itemize}
+
+\subsection{Rate Limits and Security Controls}
+Login and registration endpoints are rate-limited to slow brute-force attempts. Session cookies are hardened with strict secret key requirements, and CSRF protections are applied to browser forms. Account lockout and verification token hashing reduce the impact of credential stuffing and database compromise.
+
+\section{Database Schema and Data Model}
+The production database is MySQL with SQL schema scripts. Core tables include \texttt{users}, \texttt{base\_stations}, \texttt{tags}, \texttt{tag\_observations}, \texttt{alert\_events}, \texttt{session\_tokens}, \texttt{audit\_log}, and \texttt{tag\_configurations}. Indexes are defined for common queries, and views are provided for tag status and alert dashboards.
+
+\subsection{Entity Relationships}
+\begin{itemize}
+  \item A user owns many base stations.
+  \item Each base station owns many tags.
+  \item Each tag has many observations.
+  \item Alert events reference user, base station, and tag.
+\end{itemize}
+
+\subsection{Observation Storage}
+Each observation includes battery, tamper, reason, RSSI, and present fields, plus a timestamp. Indexes on \texttt{tag\_id} and \texttt{observed\_at} support time-series queries. A view \texttt{v\_tag\_latest\_status} computes the most recent observation per tag and a boolean presence flag based on age.
+
+\subsection{Core Tables and Fields}
+Table~\ref{tab:db_fields} summarizes the most important database fields for core entities.
+
+\begin{table}[t]
+  \centering
+  \caption{Core database fields by entity.}
+  \label{tab:db_fields}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \textbf{Entity} & \textbf{Key Fields} \\
+    \midrule
+    Users & username, email, password\_hash, mfa\_secret, account\_locked \\
+    Base stations & base\_name, mac\_address, api\_key, last\_seen, is\_active \\
+    Tags & mac\_address, tag\_name, enrollment\_token, is\_active \\
+    Observations & battery, tamper, reason, rssi, present, observed\_at \\
+    Alerts & alert\_type, severity, acknowledged, resolved \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Schema Details}
+The schema includes additional tables to support operational integrity:
+\begin{itemize}
+  \item \textbf{alert\_events}: stores missing/tamper/low-battery/offline alerts.
+  \item \textbf{session\_tokens}: stores session hashes for revocation.
+  \item \textbf{audit\_log}: records security and configuration actions.
+  \item \textbf{tag\_configurations}: per-tag thresholds and retry policy.
+\end{itemize}
+
+\subsection{Indexes and Views}
+Indexes are defined on user identifiers, tag identifiers, MAC addresses, and timestamps to support both dashboard and API queries. Views provide pre-joined representations of latest tag status and active alerts, reducing query complexity in the application layer.
+
+\section{Backend Request Lifecycle}
+This section traces end-to-end requests through the Flask backend.
+
+\subsection{Authentication Flow}
+Mobile login uses \texttt{/api/mobile/login}, validates credentials, checks email verification, enforces lockout policy, and returns a session cookie. Logout clears the session via \texttt{/api/mobile/logout}. Registration checks captcha (when enabled), validates password strength, and initiates email verification before enabling full access.
+
+\subsection{Base Station API Authorization}
+Base station API endpoints require the \texttt{X-API-Key} header. The server looks up the base station by API key, updates \texttt{last\_seen}, and returns data. This API key is never exposed to the mobile client.
+
+\subsection{Tag Creation Semantics}
+Tags are created in three contexts:
+\begin{itemize}
+  \item Manual creation via mobile \texttt{/api/mobile/bases/\{id\}/tags}.
+  \item Automatic creation when a base submits an observation for an unknown MAC.
+  \item Cloud-driven synchronization during heartbeat from server to base.
+\end{itemize}
+Name updates are authoritative from settings APIs rather than from observation payloads, preventing accidental overwrites.
+
+\subsection{Out-of-Range vs Missing}
+Out-of-range alerts are emitted immediately when the base fails to establish a BLE ACK connection. Missing alerts are generated by server-side debounced logic after a configured duration without observations. This yields two levels of notification: fast ``weak signal'' alerts and higher-confidence ``missing'' alerts.
+
+\section{Notification and Alerting Pipeline}
+Alerting is handled both locally and via push notifications.
+
+\subsection{Server-Side Alerts}
+When the base station submits an out-of-range or missing alert to \texttt{/api/v1/alerts}, the server inserts an observation with a special reason code, then triggers FCM notifications. Debounce windows avoid repeated notifications for the same tag within a short interval.
+
+\subsection{Android Notifications}
+The Android app supports both polling-based notifications (WorkManager) and real-time push notifications (FCM). Two notification channels are used: high-priority missing alerts and lower-priority status updates.
+
+\subsection{Server-Side Presence and Debounce Logic}
+The backend defines explicit reason codes and debounce windows to control alert frequency. Out-of-range uses reason code 5 and missing uses reason code 6. Debounce windows are configurable through environment variables: \texttt{OUT\_OF\_RANGE\_DEBOUNCE\_SECONDS} (default 120~s) and \texttt{MISSING\_DEBOUNCE\_SECONDS} (default 300~s). Missing state is also derived from stale telemetry using \texttt{MISSING\_THRESHOLD\_MINUTES} (default 11 minutes).
+
+\subsection{Base Offline Notifications}
+Base stations are marked offline when \texttt{last\_seen} exceeds \texttt{BASE\_OFFLINE\_THRESHOLD\_MINUTES} (default 1 minute). The backend sends a one-time offline notification and sets \texttt{offline\_notified} to avoid repeated alerts. When the base comes back online, the API key middleware resets the flag and sends a ``base online'' notification.
+
+\subsection{Missing Tag Suppression During Offline}
+If a base station is offline, the server records missing observations but suppresses tag-missing notifications to avoid conflicting alerts. This ensures that users first see the base offline notification, which better explains the loss of tag telemetry.
+
+\section{Local Status Dashboard (Device UI)}
+The base station hosts a local status UI that runs on the device. It provides tag enrollment, telemetry tables, and configuration panels for Wi-Fi, MQTT, and the cloud API key. A danger zone allows factory reset.
+
+\section{Android Application Architecture}
+The Android app is written in Kotlin with Jetpack Compose for UI. The architecture separates UI, data, and networking layers.
+
+\subsection{Networking}
+Network calls are defined in \texttt{IntelliKeepApi} with Retrofit and Kotlin serialization. Cookies are managed via a JavaNetCookieJar for session persistence. The default base URL is \texttt{https://intellikeep.net}.
+
+\subsection{Repository and Data Models}
+The app defines UI models such as \texttt{BaseStationSummary} and \texttt{TagSummary}. A repository mediates between the API and UI state.
+
+\subsection{NFC Enrollment}
+NFC tags store a MAC address as an NDEF text record. \texttt{NfcReader} parses the record, validates MAC formats, and normalizes to \texttt{AA:BB:CC:DD:EE:FF} format. Enrollment is performed from the base detail screen.
+
+\subsubsection{NDEF Parsing Rules}
+The reader expects a well-known text record. It decodes the NDEF status byte, handles UTF-8 or UTF-16 encoding, skips the language code, and then validates the extracted string against MAC address regex patterns (colon, dash, or no separators).
+
+\subsection{Background Monitoring}
+A WorkManager-based background worker polls tag status every 15 minutes (Android minimum interval). The worker compares tag states to detect missing or found transitions and posts local notifications.
+
+\subsubsection{State Storage Limitations}
+The current implementation stores previous tag state in-memory without serialization. This means that after process death or device reboot, historical state is lost and the next poll behaves as a fresh baseline.
+
+\subsection{Push Notifications}
+The app includes an FCM service that receives data payloads and dispatches notifications for missing tags, out-of-range tags, and base station online/offline events.
+
+\subsubsection{Notification Channels}
+Two notification channels are created on Android 8.0+: \texttt{intellikeep\_alerts\_missing} (high importance with vibration) and \texttt{intellikeep\_alerts\_status} (default importance). A legacy channel is explicitly removed during initialization.
+
+\subsection{Android UI Screen Breakdown}
+The Compose UI is organized into screens that map to key workflows:
+\begin{itemize}
+  \item \textbf{SplashScreen}: initial loading and auth state routing.
+  \item \textbf{LoginScreen}: username/password authentication.
+  \item \textbf{RegisterScreen}: account creation and validation feedback.
+  \item \textbf{DashboardScreen}: list of base stations and online status.
+  \item \textbf{BaseDetailScreen}: tag list with presence indicators.
+  \item \textbf{TagDetailScreen}: telemetry and last seen time.
+  \item \textbf{AddBaseScreen}: provisioning flow for the base station.
+  \item \textbf{NfcEnrollScreen}: NFC-based tag enrollment.
+  \item \textbf{SettingsScreen}: rename/delete bases and tags, MQTT config.
+\end{itemize}
+
+\subsection{Provisioning Flow (Android)}
+The Android provisioning flow connects to the base station SoftAP using \texttt{WifiNetworkSpecifier} (Android 10+). Once connected, credentials are posted to \texttt{http://192.168.4.1/save} with SSID, Wi-Fi password, app username, app password, and base name. The base station stores credentials and reboots into STA mode.
+
+\section{Android Data Models and API Contracts}
+The API uses JSON payloads and Kotlin serialization data classes. The following DTOs are central to mobile usage:
+\begin{itemize}
+  \item \textbf{BaseStationDto}: base metadata and online state.
+  \item \textbf{TagDto}: tag identifiers and present state.
+  \item \textbf{TagDetailDto}: detailed tag status, battery, and last-seen.
+\end{itemize}
+
+\subsection{Example API Payloads}
+\begin{verbatim}
+POST /api/mobile/register_fcm
+{
+  "fcm_token": "..."
+}
+
+GET /api/mobile/bases
+[
+  {
+    "base_id": 1,
+    "base_name": "Office",
+    "mac_address": "AA:BB:CC:DD:EE:FF",
+    "last_seen": "2025-02-20T12:34:56Z",
+    "tag_count": 3,
+    "is_online": true
+  }
+]
+\end{verbatim}
+
+\section{Web Dashboard}
+The web dashboard is served by Flask templates and provides base registration, tag management, and status views. It integrates CSRF protections, account lockout rules, and server-side validation. The dashboard is intended for administrative tasks and initial setup rather than real-time monitoring.
+
+\section{iOS Application}
+The repository includes an \texttt{app\_ios} directory but no implementation files are currently present. For completeness, the planned iOS architecture mirrors Android functionality:
+\begin{itemize}
+  \item Authentication and base/tag management.
+  \item NFC enrollment using Core NFC (iOS 13+).
+  \item Push notifications using APNs and Firebase Messaging.
+  \item Background fetch or silent push to update tag status.
+\end{itemize}
+
+\section{Security Considerations}
+Security controls are applied at the server and device layers. Server-side changes include strict session secrets, hardened cookies, CSRF protections for browser forms, and account lockout policies. Verification tokens are stored as hashed values to mitigate database compromise risk. API keys for base stations are never sent to the mobile client. Device-side protections include one-time onboarding tokens, secure API keys stored in NVS, and HTTPS endpoints for all cloud communication.
+
+\subsection{Threat Model}
+Key attack surfaces include:
+\begin{itemize}
+  \item BLE spoofing of advertisements or MAC addresses.
+  \item Rogue access to the provisioning portal.
+  \item API key leakage from the base station.
+  \item Credential stuffing against the web or mobile login endpoints.
+  \item Man-in-the-middle attacks on HTTPS traffic when TLS validation is weak.
+\end{itemize}
+
+Mitigations include API keys, account lockout, CSRF protection, and onboarding tokens. Further improvements include TLS pinning and stronger base station authentication.
+
+\section{Deployment and Configuration}
+The server requires environment configuration for secure operation. The following variables are used by the Flask backend:
+\begin{table}[t]
+  \centering
+  \caption{Key server environment variables.}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \textbf{Variable} & \textbf{Purpose} \\
+    \midrule
+    \texttt{SECRET\_KEY} & Session signing key (required) \\
+    \texttt{PUBLIC\_BASE\_URL} & Base URL for verification links \\
+    \texttt{SMTP\_HOST} & Email verification SMTP host \\
+    \texttt{SMTP\_USERNAME} & SMTP username \\
+    \texttt{SMTP\_PASSWORD} & SMTP password \\
+    \texttt{MAX\_FAILED\_LOGIN\_ATTEMPTS} & Account lockout threshold \\
+    \texttt{ACCOUNT\_LOCKOUT\_MINUTES} & Lockout duration \\
+    \texttt{ALLOW\_INSECURE\_DEV} & Allow default secret in dev \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On the base station, the cloud server URL is hardcoded, and the API key is stored in NVS. MQTT configuration is optional and stored per-base.
+
+\section{Build and Tooling}
+The firmware is built using ESP-IDF and CMake. The project is organized into components (portal, whitelist, MQTT bridge, server bridge, BLE scanner) and a main application entry point. The partition table defines NVS, PHY init data, and a factory application slot. The following partition table is used:
+\begin{verbatim}
+# Name, Type, SubType, Offset, Size, Flags
+nvs,data,nvs,0x9000,24K,
+phy_init,data,phy,0xF000,4K,
+factory,app,factory,0x10000,2M,
+\end{verbatim}
+
+\section{Testing and Validation}
+Testing is performed at multiple layers:
+\begin{itemize}
+  \item Firmware: manual BLE scanning and Wi-Fi reconnection testing.
+  \item Server: API validation through test requests and database inspection.
+  \item Android: NFC enrollment tests and notification behavior validation.
+\end{itemize}
+
+Additional recommended tests include:
+\begin{itemize}
+  \item BLE range sweeps to determine RSSI thresholds and reliability.
+  \item Tag battery drain profiling at different advertisement intervals.
+  \item Wi-Fi outage recovery with repeated AP failure scenarios.
+  \item Cloud API load tests for observation ingestion rates.
+  \item End-to-end alert timing from tag signal loss to mobile push.
+\end{itemize}
+
+\section{Customer Validation and User Feedback}
+A customer validation study (17 submissions) informed the product direction. Fig.~\ref{fig:features} and Fig.~\ref{fig:missing} show the most valued features and missing-item frequency distributions. Additional figures from the study are included for completeness.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\linewidth]{top_feature.png}
+  \caption{Most valued features from customer validation.}
+  \label{fig:features}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\linewidth]{missing_frequency.png}
+  \caption{Reported frequency of missing items.}
+  \label{fig:missing}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\linewidth]{track_items.png}
+  \caption{User interest in tracking different item categories.}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\linewidth]{price_range.png}
+  \caption{Price range preferences for the IntelliKeep system.}
+\end{figure}
+
+\section{Performance and Reliability}
+The system is designed to be robust in the presence of wireless interference and network disruptions. Key reliability mechanisms include:
+\begin{itemize}
+  \item Wi-Fi reconnection with exponential backoff.
+  \item Heartbeat-based cloud health monitoring.
+  \item Local caching of tag lists in NVS.
+  \item Conditional scanning and central connection to avoid BLE conflicts.
+\end{itemize}
+
+Key timing constants from the firmware include:
+\begin{itemize}
+  \item Reset hold time: 10~s.
+  \item Wi-Fi monitor check interval: 30~s.
+  \item Wi-Fi reconnect base delay: 10~s (30~s after repeated failures).
+  \item Heartbeat interval: 15~s.
+  \item BLE scan interval/window: 0x0060/0x0060.
+\end{itemize}
+
+\section{Limitations}
+Current limitations include:
+\begin{itemize}
+  \item Hardcoded cloud server URL in firmware.
+  \item HTTPS client is configured without full certificate validation.
+  \item Out-of-range detection relies on short connection attempts and may vary with RF conditions.
+  \item Mobile app integration requires manual Firebase configuration.
+  \item iOS app is not implemented in the repository.
+\end{itemize}
+
+\section{Future Work}
+\label{sec:future}
+Planned improvements include:
+\begin{itemize}
+  \item Provisioning-based certificate pinning or CA bundle validation.
+  \item Configurable server URL and per-base TLS policies.
+  \item Adaptive scan parameters based on battery or location.
+  \item Enhanced analytics and automated anomaly detection.
+  \item Formal verification of BLE packet formats and state transitions.
+  \item Completion of iOS client with parity to Android features.
+\end{itemize}
+
+\section{Conclusion}
+IntelliKeep demonstrates a complete, real-world IoT system that integrates BLE telemetry, reliable edge firmware, secure cloud services, and mobile push notifications. The architecture balances low-power device behavior with a responsive user experience. The modular firmware and server design allow future expansion, while the existing implementation provides a solid foundation for both academic research and practical deployment.
+
+\section*{Acknowledgment}
+The author thanks advisors, lab members, and early users who provided feedback during development.
+
+\appendices
+
+\section{Extended API Reference}
+This appendix summarizes key mobile API endpoints used by the Android app.
+
+\begin{table*}[t]
+  \centering
+  \caption{Mobile API endpoints.}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Endpoint} & \textbf{Method} & \textbf{Purpose} \\
+    \midrule
+    \texttt{/api/mobile/login} & POST & Authenticate mobile user \\
+    \texttt{/api/mobile/register} & POST & Create account and email verification \\
+    \texttt{/api/mobile/logout} & POST & Logout and clear session \\
+    \texttt{/api/mobile/bases} & GET & List user base stations \\
+    \texttt{/api/mobile/bases/\{id\}/tags} & GET & List tags for a base \\
+    \texttt{/api/mobile/bases/\{id\}/tags} & POST & Create a tag (MAC + name) \\
+    \texttt{/api/mobile/register\_fcm} & POST & Register FCM token \\
+    \texttt{/api/mobile/settings/data} & GET & Settings data for UI \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\section{Reason Codes}
+The firmware uses a small integer code to capture why a tag sent an advertisement.
+
+\begin{table}[t]
+  \centering
+  \caption{Reason codes for tag telemetry.}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \textbf{Code} & \textbf{Meaning} \\
+    \midrule
+    0 & Periodic timer advertisement \\
+    1 & Tamper event \\
+    2 & NFC enrollment or user interaction \\
+    3+ & Alert or vendor-specific status \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Sample JSON Payloads}
+This appendix provides representative payloads used in the system.
+
+\subsection{Observation Upload}
+\begin{verbatim}
+POST /api/v1/observations
+X-API-Key: <api_key>
+
+{
+  "mac_address": "AA:BB:CC:DD:EE:FF",
+  "tag_name": "Front Door",
+  "battery": 85,
+  "tamper": false,
+  "reason": 0,
+  "rssi": -62,
+  "present": true
+}
+\end{verbatim}
+
+\subsection{Out-of-Range Alert}
+\begin{verbatim}
+POST /api/v1/alerts
+X-API-Key: <api_key>
+
+{
+  "mac_address": "AA:BB:CC:DD:EE:FF",
+  "tag_name": "Front Door",
+  "status": "out_of_range",
+  "message": "Tag handshake failed - weak signal or out of range"
+}
+\end{verbatim}
+
+\subsection{Heartbeat Response}
+\begin{verbatim}
+{
+  "base_id": 12,
+  "base_name": "Kitchen",
+  "mac_address": "11:22:33:44:55:66",
+  "mqtt_configured": true,
+  "last_seen": "2025-01-01T12:00:00Z",
+  "trigger_reconfigure": false,
+  "trigger_factory_reset": false,
+  "tags": [
+    {"mac_address":"AA:BB:CC:DD:EE:FF","tag_name":"Keys","active":true}
+  ]
+}
+\end{verbatim}
+
+\section{Local Status Server Response Examples}
+\subsection{Info Response}
+\begin{verbatim}
+GET /api/info
+{
+  "uptime_seconds": 12345,
+  "wifi": {"connected": true, "ip": "192.168.1.50"},
+  "mqtt": {"configured": true, "connected": true},
+  "server": {"configured": true, "connected": true},
+  "tags_registered": 4
+}
+\end{verbatim}
+
+\subsection{Tags Response}
+\begin{verbatim}
+GET /api/tags
+[
+  {
+    "mac": "AA:BB:CC:DD:EE:FF",
+    "name": "Keys",
+    "battery": 88,
+    "rssi": -60,
+    "tamper": false,
+    "reason": 0,
+    "present": true,
+    "last_seen": 1735689600000
+  }
+]
+\end{verbatim}
+
+\section{Android Data Model Summary}
+This appendix summarizes key data structures used in the Android app.
+
+\begin{table}[t]
+  \centering
+  \caption{Android data models.}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \textbf{Model} & \textbf{Fields} \\
+    \midrule
+    BaseStationSummary & id, name, lastSeenSecondsAgo, tagCount, apiKey, isOnline \\
+    TagSummary & im rmmmcccccccccccccccccccccccccccccccccccccccccccccccccccccccxsq    wd, name, macAddress, present \\
+    TagDetail & tagId, tagName, macAddress, status, battery, present, lastSeen \\
+    LoginUiState & serverUrl, username, password, isSubmitting, errorMessage \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{SQL Schema Summary}
+The SQL schema defines multiple tables for users, base stations, tags, observations, alerts, sessions, audit logs, and tag configurations. This schema supports both device telemetry and account-level security. Refer to \texttt{web/database\_schema\_user.sql} for full DDL.
+y
+\section*{References}
+\begin{thebibliography}{99}
+\bibitem{espidf}
+Espressif Systems, \emph{ESP-IDF Programming Guide}. [Online]. Available: \url{https://docs.espressif.com/projects/esp-idf/}
+
+\bibitem{ble}
+Bluetooth SIG, \emph{Bluetooth Core Specification}. [Online]. Available: \url{https://www.bluetooth.com/specifications/}
+
+\bibitem{mqtt}
+OASIS, \emph{MQTT Version 3.1.1}. [Online]. Available: \url{https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/}
+
+\bibitem{fcm}
+Google, \emph{Firebase Cloud Messaging Documentation}. [Online]. Available: \url{https://firebase.google.com/docs/cloud-messaging}
+
+\bibitem{ha}
+Home Assistant, \emph{MQTT Discovery}. [Online]. Available: \url{https://www.home-assistant.io/docs/mqtt/discovery/}
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,412 @@
+\documentclass[aspectratio=169]{beamer}
+\usetheme{default}
+\usecolortheme{default}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
+\graphicspath{{./}{/var/www/esp-idf-codespace/work/base_station/base_station/report/}{/home/nelsonserver/Nextcloud/School/Master's Project/}{/home/nelsonserver/Nextcloud/School/Master's Project/intellikeep/}{/home/nelsonserver/Nextcloud/School/Master's Project/intellikeep/Android_App/Screenshots/}}
+
+\definecolor{IKNavy}{HTML}{071D35}
+\definecolor{IKGold}{HTML}{FDBF2D}
+\definecolor{IKGray}{HTML}{B8BDC7}
+\definecolor{IKLight}{HTML}{F5F7FA}
+\definecolor{IKRed}{HTML}{C94B4B}
+\definecolor{IKGreen}{HTML}{2EAD67}
+\definecolor{IKBlue}{HTML}{4B83C9}
+
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{normal text}{fg=IKNavy,bg=white}
+\setbeamercolor{structure}{fg=IKGold}
+\setbeamercolor{frametitle}{fg=white,bg=IKNavy}
+\setbeamercolor{title}{fg=white}
+\setbeamercolor{subtitle}{fg=white}
+\setbeamercolor{block title}{fg=white,bg=IKNavy}
+\setbeamercolor{block body}{fg=IKNavy,bg=IKLight}
+\setbeamercolor{item projected}{fg=IKNavy,bg=IKGold}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \leavevmode\hbox{%
+  \begin{beamercolorbox}[wd=.82\paperwidth,ht=2.5ex,dp=1ex,leftskip=.6cm]{author in head/foot}%
+    \color{IKGray}IntelliKeep Master's Project Presentation
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.18\paperwidth,ht=2.5ex,dp=1ex,rightskip=.6cm plus1fil]{date in head/foot}%
+    \color{IKGray}\insertframenumber
+  \end{beamercolorbox}}%
+}
+
+\title{IntelliKeep}
+\subtitle{BLE Presence Detection System for Asset Management}
+\author{Tanner Nelson}
+\date{Master's Project Presentation}
+
+\begin{document}
+
+{
+\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[IKNavy] (current page.south west) rectangle (current page.north east);
+  \fill[IKGold] ([yshift=-0.9cm]current page.north west) rectangle ([yshift=-0.35cm]current page.north east);
+\end{tikzpicture}
+\vspace{1.25cm}
+\begin{center}
+  \includegraphics[height=0.24\paperheight]{intellikeep_title.png}\\[0.25cm]
+  {\large\color{white}\textbf{BLE Presence Detection System for Asset Management}}\\[0.2cm]
+  {\small\color{IKGray}Master's Project Presentation}\\[0.35cm]
+  {\small\color{white}Tanner Nelson}
+\end{center}
+\end{frame}
+}
+
+\begin{frame}{Problem and Motivation}
+\begin{itemize}
+  \item Property owners and operators need a practical way to know whether valuable assets are still present where they should be
+  \item Existing options tend to be either consumer-focused trackers with ecosystem constraints or higher-cost enterprise systems with heavier deployment overhead
+  \item IntelliKeep targets the middle ground: low-cost custom tags, an always-on local base station, cloud visibility, and actionable alerts
+\end{itemize}
+\begin{block}{Project goal}
+Build a complete end-to-end asset presence system that is technically credible, deployable, and grounded in real engineering tradeoffs across hardware, firmware, backend, and user interfaces.
+\end{block}
+\end{frame}
+
+\begin{frame}{Proposal Requirements Driving the Design}
+\begin{itemize}
+  \item Detect whether an asset with an attached tag is present within base-station range
+  \item Support NFC-assisted enrollment, tamper reporting, Wi-Fi forwarding, and cloud/mobile alerting
+  \item Provide web and mobile visibility, plus centralized monitoring across multiple base stations
+  \item Achieve practical battery life, acceptable BLE range, and low collision probability for several active tags per base station
+\end{itemize}
+\begin{block}{Evaluation focus}
+The remainder of the presentation shows how the implemented IntelliKeep system maps back to these requirements through architecture, measured results, and validation evidence.
+\end{block}
+\end{frame}
+
+\begin{frame}{System Architecture}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{itemize}
+  \item Tags broadcast compact BLE telemetry containing identity, battery, tamper, and wake-reason state
+  \item The base station performs continuous scanning, local state tracking, MQTT publication, and HTTPS cloud upload
+  \item Cloud services persist observations, manage accounts and tags, and drive notifications
+  \item Mobile and web clients expose setup, monitoring, and administrative workflows
+\end{itemize}
+\column{0.45\textwidth}
+\begin{center}
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\scriptsize}]
+  \node[draw, rounded corners, thick, fill=IKLight, minimum width=2.5cm, minimum height=0.85cm] (tag) at (0,2.2) {BLE Tags};
+  \node[draw, rounded corners, thick, fill=IKLight, minimum width=2.9cm, minimum height=0.85cm] (base) at (0,0.7) {Base Station};
+  \node[draw, rounded corners, thick, fill=IKLight, minimum width=2.9cm, minimum height=0.85cm] (cloud) at (0,-0.8) {Cloud Server};
+  \node[draw, rounded corners, thick, fill=IKLight, minimum width=2.9cm, minimum height=0.85cm] (clients) at (0,-2.3) {Mobile + Web UI};
+  \draw[-{Latex[length=2mm]}, thick, IKGold] (tag) -- node[right] {BLE} (base);
+  \draw[-{Latex[length=2mm]}, thick, IKGold] (base) -- node[right] {HTTPS / MQTT} (cloud);
+  \draw[-{Latex[length=2mm]}, thick, IKGold] (cloud) -- node[right] {status / alerts} (clients);
+\end{tikzpicture}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Final Operating Model}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\begin{block}{Tag behavior}
+\begin{itemize}
+  \item Wake on timer, tamper, or NFC event
+  \item Sample state
+  \item Advertise a compact manufacturer payload
+  \item Return to deep sleep
+\end{itemize}
+\end{block}
+\column{0.48\textwidth}
+\begin{block}{Base / server behavior}
+\begin{itemize}
+  \item Continuously scan for beacons
+  \item Refresh last-seen, RSSI, battery, and tamper state
+  \item Publish MQTT + HTTPS observations
+  \item Derive out-of-range and missing conditions from observations over time
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Tag Hardware: Real Prototype}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\begin{itemize}
+  \item ESP32-C3-MINI-1U-N4 BLE module
+  \item TPS610994YFFR boost stage with 4.7~$\mu$H inductor
+  \item NT3H2111W0FHKH NFC quick-add path with integrated PCB antenna
+  \item VBPW34S + TLV3691IDPFR tamper detector
+  \item Switched battery divider using BSS84 and 2N7002
+\end{itemize}
+\column{0.50\textwidth}
+\begin{center}
+\IfFileExists{tag_pcb_front.png}{%
+  \includegraphics[width=0.68\linewidth]{tag_pcb_front.png}\\[0.12cm]
+}{%
+  \fbox{\parbox[c][4.0cm][c]{0.7\linewidth}{\centering Tag PCB}}\\[0.12cm]
+}
+{\scriptsize Prototype tag PCB used in the report and hardware evaluation.}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Base Station Hardware: Real Prototype}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\begin{itemize}
+  \item ESP32-S3-WROOM-1U-N16
+  \item CH343P serial bridge for recovery and programming
+  \item AP63203WU main buck rail
+  \item USB-C input with TVS and ESD protection
+  \item Always-on BLE scan plus Wi-Fi bridge behavior
+\end{itemize}
+\column{0.50\textwidth}
+\begin{center}
+\IfFileExists{base_pcb.png}{%
+  \includegraphics[width=0.76\linewidth]{base_pcb.png}\\[0.12cm]
+}{%
+  \fbox{\parbox[c][4.2cm][c]{0.76\linewidth}{\centering Base station PCB}}\\[0.12cm]
+}
+{\scriptsize Prototype base-station PCB used in the report and system testing.}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Mechanical Packaging and Deployability}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\begin{itemize}
+  \item Enclosures designed in Autodesk Fusion and 3D printed for the prototype
+  \item Cylindrical snap-fit housings for both tag and base station
+  \item Tag includes a dedicated photodiode window
+  \item Base station includes PCB mounting features and USB-C access
+  \item Antennas fit within the enclosure volume; base lid retains the short internal antenna with a press fit
+\end{itemize}
+\column{0.50\textwidth}
+\begin{center}
+\IfFileExists{real_world_image_tag_base_enclosures.jpg}{%
+  \includegraphics[width=0.82\linewidth,height=0.58\textheight,keepaspectratio]{real_world_image_tag_base_enclosures.jpg}
+}{%
+  \fbox{\parbox[c][4.6cm][c]{0.78\linewidth}{\centering Enclosure photo}}%
+}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Critical Tag Circuit Blocks}
+\small
+\begin{columns}[T]
+\column{0.50\textwidth}
+\begin{center}
+\IfFileExists{Tag_Regulator_Circuit.png}{%
+  \includegraphics[width=0.95\linewidth,height=0.30\textheight,keepaspectratio]{Tag_Regulator_Circuit.png}\\[0.10cm]
+}{%
+  \fbox{\parbox[c][2.5cm][c]{0.9\linewidth}{\centering Regulator closeup}}\\[0.10cm]
+}
+\IfFileExists{Tamper_Circuit.png}{%
+  \includegraphics[width=0.95\linewidth,height=0.30\textheight,keepaspectratio]{Tamper_Circuit.png}
+}{%
+  \fbox{\parbox[c][2.5cm][c]{0.9\linewidth}{\centering Tamper closeup}}
+}
+\end{center}
+\column{0.50\textwidth}
+\begin{itemize}
+  \item The TPS610994YFFR boost stage was critical because coin-cell source impedance and BLE startup transients can collapse the rail
+  \item The tamper path uses a VBPW34S photodiode and TLV3691 nanopower comparator to detect enclosure opening or unexpected light exposure
+\end{itemize}
+\vspace{0.08cm}
+\begin{block}{Why this mattered}
+Reliable operation required long sleep intervals, short RF bursts, and immediate tamper-event detection.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Firmware and Software Stack}
+\begin{itemize}
+  \item Tag firmware handles wake classification, state sampling, advertising, and deep-sleep return.
+  \item Base-station firmware handles provisioning, BLE scanning, whitelist state, MQTT publication, HTTPS upload, and local status services.
+  \item The Flask backend provides persistence, APIs, alert logic, browser workflows, and account/security handling.
+  \item Android and iOS clients mirror the core mobile workflow for onboarding, monitoring, and notifications.
+\end{itemize}
+\begin{block}{Key architectural point}
+This project is not just a BLE node. It is a coordinated embedded + cloud + mobile system with real operational behavior.
+\end{block}
+\end{frame}
+
+\begin{frame}{User Interfaces and System Visibility}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\begin{center}
+\scriptsize\textbf{Android App}\\[0.08cm]
+\IfFileExists{App_main.png}{\includegraphics[width=0.72\linewidth,height=0.56\textheight,keepaspectratio]{App_main.png}}{\fbox{\parbox[c][5.4cm][c]{0.72\linewidth}{\centering Android app}}}
+\end{center}
+
+\column{0.50\textwidth}
+\begin{center}
+\scriptsize\textbf{Web Dashboard}\\[0.08cm]
+\IfFileExists{web_dashboard.png}{\includegraphics[width=0.92\linewidth,height=0.56\textheight,keepaspectratio]{web_dashboard.png}}{\fbox{\parbox[c][5.4cm][c]{0.88\linewidth}{\centering Web dashboard}}}
+\end{center}
+\end{columns}
+
+\vspace{0.12cm}
+\begin{itemize}
+  \item Mobile workflows support authentication, provisioning, tag status, and notifications
+  \item The web dashboard provides broader administrative visibility and management
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Measured Electrical and Communication Results}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\begin{itemize}
+  \item Average deep-sleep current: approximately \textbf{1.5~$\mu$A}
+  \item Active current peak: approximately \textbf{43--47~mA}
+  \item Open-area tag-to-base communication: approximately \textbf{200~m}
+  \item NFC loop characterization: approximately \textbf{0.576~$\mu$H} coil inductance with assembled resonance tuned near \textbf{13.56~MHz}
+\end{itemize}
+\column{0.50\textwidth}
+\begin{center}
+\begin{tikzpicture}[x=0.9cm,y=0.9cm]
+  \draw[->, thick] (0,0) -- (4.0,0) node[below] {Current scale};
+  \draw[->, thick] (0,0) -- (0,2.5);
+  \node[anchor=east,font=\scriptsize] at (-0.1,0.75) {Sleep};
+  \node[anchor=east,font=\scriptsize] at (-0.1,1.7) {Awake};
+  \fill[IKGreen] (0,0.5) rectangle (0.28,1.0);
+  \fill[IKRed] (0,1.45) rectangle (3.45,1.95);
+  \node[font=\scriptsize, anchor=west] at (0.36,0.75) {1.5 $\mu$A};
+  \node[font=\scriptsize, anchor=west] at (3.53,1.7) {43--47 mA};
+
+  \begin{scope}[xshift=0.2cm,yshift=-2.7cm]
+    \draw[thick, IKBlue] (1.25,1.25) circle (1.05);
+    \fill[IKNavy] (1.25,1.25) circle (0.06);
+    \draw[thick, dashed, IKBlue] (1.25,1.25) -- (2.0,1.95);
+    \node[font=\scriptsize] at (1.25,1.25) {Base};
+    \node[font=\scriptsize, anchor=west] at (2.05,1.95) {200 m open range};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{NFC Characterization and Tuning}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\begin{itemize}
+  \item The NT3H2111W0FHKH NFC path was designed for quick-add enrollment
+  \item The five-turn PCB loop was measured and tuned with added capacitance
+  \item Final resonance landed near \textbf{13.56~MHz}, enabling reliable phone reads and NDEF writes
+\end{itemize}
+\column{0.50\textwidth}
+\begin{block}{Key takeaway}
+The assembled NFC circuit had to be tuned as a real RF structure, including loop geometry, IC capacitance, and board parasitics.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{NFC Magnetic Pattern Evaluation}
+\begin{columns}[T]
+\column{0.44\textwidth}
+\begin{itemize}
+  \item A VNA and stepper-motor setup were used to measure coupling versus angle
+  \item The resulting pattern helped explain orientation sensitivity during phone reads
+  \item This informed the final tuning and onboarding expectations
+\end{itemize}
+\column{0.56\textwidth}
+\begin{center}
+\IfFileExists{Magnetic_Pattern_Plot.png}{%
+  \includegraphics[width=0.98\linewidth,height=0.72\textheight,keepaspectratio]{Magnetic_Pattern_Plot.png}
+}{%
+  \fbox{\parbox[c][4.8cm][c]{0.9\linewidth}{\centering Magnetic pattern plot unavailable}}
+}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Main Engineering Challenges and Lessons}
+\begin{itemize}
+  \item Coin-cell power delivery during BLE bring-up was the hardest issue on the tag revision
+  \item NFC performance needed real characterization and capacitance tuning; the assembled board behavior mattered more than first-pass calculations alone
+  \item Tamper detection required empirical threshold tuning on real hardware so the comparator would be sensitive enough without becoming noisy
+  \item The final beacon-oriented design simplified the protocol and reduced power cost compared with the earlier connection-oriented approach
+  \item Deployment reliability depended on provisioning, recovery, and cloud synchronization behavior, not just successful bench tests
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Validation Against Requirements}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{block}{Satisfied}
+\begin{itemize}
+  \item Presence detection within base-station range
+  \item NFC-based enrollment
+  \item Tamper alert path
+  \item Cloud/mobile notifications
+  \item Web/mobile visibility
+  \item BLE range target
+\end{itemize}
+\end{block}
+
+\begin{block}{Architecturally satisfied}
+\begin{itemize}
+  \item Multi-base centralized monitoring
+\end{itemize}
+\end{block}
+
+\column{0.48\textwidth}
+\begin{block}{Reasonably supported}
+\begin{itemize}
+  \item Collision target for 3--5 tags
+\end{itemize}
+\end{block}
+
+\begin{block}{Partially satisfied}
+\begin{itemize}
+  \item Battery-life target on CR2032
+\end{itemize}
+\end{block}
+\end{columns}
+
+\vspace{0.25cm}
+\begin{center}
+\parbox{0.88\linewidth}{\centering\small \textbf{Bottom line:} Most project requirements were met. The main remaining technical risk is CR2032 power-path validation.}
+\end{center}
+\end{frame}
+
+\begin{frame}{What This Project Demonstrates}
+\begin{itemize}
+  \item Real custom hardware design, not just module-level integration
+  \item Embedded firmware development across power management, sensing, BLE, and provisioning
+  \item Full-stack system integration from local sensing to cloud persistence and user-visible alerts
+  \item Practical engineering judgment in trading off power, reliability, usability, and complexity
+\end{itemize}
+\begin{block}{Committee takeaway}
+IntelliKeep is a successful end-to-end master's project because it demonstrates credible engineering across hardware, firmware, backend, and deployment-facing software, with measured results and honest treatment of remaining limits.
+\end{block}
+\end{frame}
+
+\begin{frame}{Path Forward}
+\begin{itemize}
+  \item Complete Wildcat Microfund processing to support refinement and pilot deployment
+  \item Pursue FCC certification, plus trademark and patent work around the product and hardware platform
+  \item Integrate more directly with rental property management systems and operator workflows
+  \item Develop a more rugged outdoor or weatherproof hardware variant
+  \item Continue improving the power path to better support standard CR2032 operation
+\end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[IKNavy] (current page.south west) rectangle (current page.north east);
+  \fill[IKGold] ([yshift=-0.9cm]current page.north west) rectangle ([yshift=-0.35cm]current page.north east);
+\end{tikzpicture}
+\vfill
+\begin{center}
+  {\Huge\color{white}\textbf{Thank you}}\\[0.4cm]
+  {\large\color{IKGray}Questions and discussion}
+\end{center}
+\vfill
+\end{frame}
+
+\end{document}

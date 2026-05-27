@@ -1,0 +1,17 @@
+{
+  "idf.espIdfPath": "/work/base_station/esp-idf-v5.5.1/esp-idf-v5.5.1",
+  "idf.toolsPath": "/home/abc/.espressif",
+  "idf.port": "/dev/ttyBASE",
+  "idf.adapterTargetName": "esp32s3",
+  "idf.openOcdConfigs": ["interface/esp_usb_jtag.cfg","target/esp32s3.cfg"],
+  "idf.flashBaudRate": 921600,
+  "idf.monitorBaudRate": 115200,
+  "cmake.generator": "Ninja",
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "files.associations": { "sdkconfig": "properties" },
+  "cmake.configureOnOpen": true,
+  "idf.pythonInstallPath": "/usr/bin/python3",
+  "idf.customExtraVars": {
+    "IDF_PATH": "/work/base_station/esp-idf-v5.5.1/esp-idf-v5.5.1"
+  }
+}
